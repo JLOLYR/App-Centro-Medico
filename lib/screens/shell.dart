@@ -16,11 +16,15 @@ class ShellPrincipal extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final usuario = ref.watch(sesionProvider);
-    final indiceBarra = _ramaPorIndice.entries.firstWhere((e) => e.value == shell.currentIndex).key;
+    final indiceBarra = _ramaPorIndice.entries
+        .firstWhere((e) => e.value == shell.currentIndex)
+        .key;
     return Scaffold(
       body: shell,
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEEEEEE)))),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+        ),
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
@@ -40,18 +44,37 @@ class ShellPrincipal extends ConsumerWidget {
             shell.goBranch(rama, initialLocation: rama == shell.currentIndex);
           },
           items: [
-            const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Inicio'),
-            const BottomNavigationBarItem(icon: Icon(Icons.calendar_month_outlined), activeIcon: Icon(Icons.calendar_month), label: 'Citas'),
             const BottomNavigationBarItem(
-              icon: CircleAvatar(radius: 16, backgroundColor: AppColors.primario, child: Icon(Icons.add, color: Colors.white, size: 24)),
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.calendar_month_outlined),
+              activeIcon: Icon(Icons.calendar_month),
+              label: 'Citas',
+            ),
+            const BottomNavigationBarItem(
+              icon: CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primario,
+                child: Icon(Icons.add, color: Colors.white, size: 24),
+              ),
               label: 'Agendar',
             ),
-            const BottomNavigationBarItem(icon: Icon(Icons.monetization_on_outlined), activeIcon: Icon(Icons.monetization_on), label: 'Cotizar'),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.monetization_on_outlined),
+              activeIcon: Icon(Icons.monetization_on),
+              label: 'Cotizar',
+            ),
             BottomNavigationBarItem(
               icon: CircleAvatar(
                 radius: 15,
                 backgroundColor: AppColors.acento,
-                child: Text(usuario?.inicial ?? '?', style: const TextStyle(color: Colors.white, fontSize: 14)),
+                child: Text(
+                  usuario?.inicial ?? '?',
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                ),
               ),
               label: 'Menú',
             ),

@@ -14,29 +14,31 @@ enum Area {
 
 extension AreaInfo on Area {
   String get nombre => switch (this) {
-        Area.ecografia => 'Ecografías',
-        Area.medicinaGeneral => 'Medicina General',
-        Area.matrona => 'Matrona',
-        Area.kinesiologia => 'Kinesiología',
-        Area.fonoaudiologia => 'Fonoaudiología',
-        Area.psicologia => 'Psicología',
-        Area.podologia => 'Podología',
-        Area.masoterapia => 'Masoterapia',
-      };
+    Area.ecografia => 'Ecografías',
+    Area.medicinaGeneral => 'Medicina General',
+    Area.matrona => 'Matrona',
+    Area.kinesiologia => 'Kinesiología',
+    Area.fonoaudiologia => 'Fonoaudiología',
+    Area.psicologia => 'Psicología',
+    Area.podologia => 'Podología',
+    Area.masoterapia => 'Masoterapia',
+  };
 
   String get descripcion => switch (this) {
-        Area.ecografia => 'Ecografías y doppler realizados por médico radiólogo',
-        Area.medicinaGeneral => 'Consulta general, enfermedades crónicas y control de peso',
-        Area.matrona => 'Control ginecológico, embarazo, PAP y anticoncepción',
-        Area.kinesiologia => 'Rehabilitación musculoesquelética y respiratoria',
-        Area.fonoaudiologia => 'Lenguaje, habla y estimulación temprana',
-        Area.psicologia => 'Atención juvenil y de adultos',
-        Area.podologia => 'Cuidado de uñas y pies',
-        Area.masoterapia => 'Masajes descontracturantes y relajantes',
-      };
+    Area.ecografia => 'Ecografías y doppler realizados por médico radiólogo',
+    Area.medicinaGeneral =>
+      'Consulta general, enfermedades crónicas y control de peso',
+    Area.matrona => 'Control ginecológico, embarazo, PAP y anticoncepción',
+    Area.kinesiologia => 'Rehabilitación musculoesquelética y respiratoria',
+    Area.fonoaudiologia => 'Lenguaje, habla y estimulación temprana',
+    Area.psicologia => 'Atención juvenil y de adultos',
+    Area.podologia => 'Cuidado de uñas y pies',
+    Area.masoterapia => 'Masajes descontracturantes y relajantes',
+  };
 
   /// Según el sitio del centro, solo estas áreas atienden con Fonasa o Isapre.
-  bool get aceptaPrevision => this == Area.medicinaGeneral || this == Area.fonoaudiologia;
+  bool get aceptaPrevision =>
+      this == Area.medicinaGeneral || this == Area.fonoaudiologia;
 
   /// Imagen de la especialidad (fotos del sitio del centro).
   String get imagen => 'assets/images/servicios/$name.jpg';
@@ -92,7 +94,10 @@ class Profesional {
   final String? foto;
 
   String get iniciales {
-    final partes = nombre.split(' ').where((p) => p.isNotEmpty && !p.endsWith('.')).toList();
+    final partes = nombre
+        .split(' ')
+        .where((p) => p.isNotEmpty && !p.endsWith('.'))
+        .toList();
     return partes.take(2).map((p) => p[0]).join();
   }
 }
@@ -119,7 +124,8 @@ class Persona {
   String get primerNombre => nombre.split(' ').first;
   String get inicial => nombre.isEmpty ? '?' : nombre[0];
 
-  Persona copyWith({String? correo, String? telefono, String? prevision}) => Persona(
+  Persona copyWith({String? correo, String? telefono, String? prevision}) =>
+      Persona(
         id: id,
         nombre: nombre,
         rut: rut,
@@ -154,16 +160,16 @@ class Cita {
   final bool ordenAdjunta;
 
   Cita copyWith({EstadoCita? estado}) => Cita(
-        id: id,
-        pacienteId: pacienteId,
-        prestacion: prestacion,
-        profesional: profesional,
-        fecha: fecha,
-        modalidad: modalidad,
-        estado: estado ?? this.estado,
-        sala: sala,
-        ordenAdjunta: ordenAdjunta,
-      );
+    id: id,
+    pacienteId: pacienteId,
+    prestacion: prestacion,
+    profesional: profesional,
+    fecha: fecha,
+    modalidad: modalidad,
+    estado: estado ?? this.estado,
+    sala: sala,
+    ordenAdjunta: ordenAdjunta,
+  );
 }
 
 class Informe {
@@ -207,12 +213,21 @@ class Notificacion {
   final DateTime fecha;
   final bool leida;
 
-  Notificacion marcarLeida() =>
-      Notificacion(id: id, titulo: titulo, mensaje: mensaje, fecha: fecha, leida: true);
+  Notificacion marcarLeida() => Notificacion(
+    id: id,
+    titulo: titulo,
+    mensaje: mensaje,
+    fecha: fecha,
+    leida: true,
+  );
 }
 
 class Preventivo {
-  const Preventivo({required this.titulo, required this.detalle, required this.prestacionId});
+  const Preventivo({
+    required this.titulo,
+    required this.detalle,
+    required this.prestacionId,
+  });
 
   final String titulo;
   final String detalle;

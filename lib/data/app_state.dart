@@ -13,7 +13,9 @@ class SesionNotifier extends Notifier<Persona?> {
   void actualizar(Persona p) => state = p;
 }
 
-final sesionProvider = NotifierProvider<SesionNotifier, Persona?>(SesionNotifier.new);
+final sesionProvider = NotifierProvider<SesionNotifier, Persona?>(
+  SesionNotifier.new,
+);
 
 class TelefonoVerificadoNotifier extends Notifier<bool> {
   @override
@@ -22,7 +24,9 @@ class TelefonoVerificadoNotifier extends Notifier<bool> {
 }
 
 final telefonoVerificadoProvider =
-    NotifierProvider<TelefonoVerificadoNotifier, bool>(TelefonoVerificadoNotifier.new);
+    NotifierProvider<TelefonoVerificadoNotifier, bool>(
+      TelefonoVerificadoNotifier.new,
+    );
 
 class FamiliaNotifier extends Notifier<List<Persona>> {
   @override
@@ -32,7 +36,9 @@ class FamiliaNotifier extends Notifier<List<Persona>> {
   void eliminar(String id) => state = state.where((p) => p.id != id).toList();
 }
 
-final familiaProvider = NotifierProvider<FamiliaNotifier, List<Persona>>(FamiliaNotifier.new);
+final familiaProvider = NotifierProvider<FamiliaNotifier, List<Persona>>(
+  FamiliaNotifier.new,
+);
 
 class CitasNotifier extends Notifier<List<Cita>> {
   @override
@@ -41,23 +47,71 @@ class CitasNotifier extends Notifier<List<Cita>> {
     DateTime hace(int dias, int h, int m) =>
         DateTime(hoy.year, hoy.month, hoy.day - dias, h, m);
     return [
-      Cita(id: 'c1', pacienteId: 'u1', prestacion: prestacionPorId('eco-me'), profesional: profesionalPorId('p1'), fecha: hace(7, 14, 30), modalidad: Modalidad.presencial, estado: EstadoCita.atendida, sala: 'Box de ecografía', ordenAdjunta: true),
-      Cita(id: 'c2', pacienteId: 'u1', prestacion: prestacionPorId('eco-abd'), profesional: profesionalPorId('p1'), fecha: hace(54, 10, 30), modalidad: Modalidad.presencial, estado: EstadoCita.atendida, sala: 'Box de ecografía', ordenAdjunta: true),
-      Cita(id: 'c3', pacienteId: 'u1', prestacion: prestacionPorId('mat-pap'), profesional: profesionalPorId('p3'), fecha: hace(110, 16, 0), modalidad: Modalidad.presencial, estado: EstadoCita.atendida, sala: 'Box 2'),
-      Cita(id: 'c4', pacienteId: 'u1', prestacion: prestacionPorId('mg-consulta'), profesional: profesionalPorId('p2'), fecha: hace(20, 12, 30), modalidad: Modalidad.presencial, estado: EstadoCita.anulada),
-      Cita(id: 'c5', pacienteId: 'u2', prestacion: prestacionPorId('fono-lenguaje'), profesional: profesionalPorId('p5'), fecha: hace(150, 15, 30), modalidad: Modalidad.presencial, estado: EstadoCita.atendida, sala: 'Box 3'),
+      Cita(
+        id: 'c1',
+        pacienteId: 'u1',
+        prestacion: prestacionPorId('eco-me'),
+        profesional: profesionalPorId('p1'),
+        fecha: hace(7, 14, 30),
+        modalidad: Modalidad.presencial,
+        estado: EstadoCita.atendida,
+        sala: 'Box de ecografía',
+        ordenAdjunta: true,
+      ),
+      Cita(
+        id: 'c2',
+        pacienteId: 'u1',
+        prestacion: prestacionPorId('eco-abd'),
+        profesional: profesionalPorId('p1'),
+        fecha: hace(54, 10, 30),
+        modalidad: Modalidad.presencial,
+        estado: EstadoCita.atendida,
+        sala: 'Box de ecografía',
+        ordenAdjunta: true,
+      ),
+      Cita(
+        id: 'c3',
+        pacienteId: 'u1',
+        prestacion: prestacionPorId('mat-pap'),
+        profesional: profesionalPorId('p3'),
+        fecha: hace(110, 16, 0),
+        modalidad: Modalidad.presencial,
+        estado: EstadoCita.atendida,
+        sala: 'Box 2',
+      ),
+      Cita(
+        id: 'c4',
+        pacienteId: 'u1',
+        prestacion: prestacionPorId('mg-consulta'),
+        profesional: profesionalPorId('p2'),
+        fecha: hace(20, 12, 30),
+        modalidad: Modalidad.presencial,
+        estado: EstadoCita.anulada,
+      ),
+      Cita(
+        id: 'c5',
+        pacienteId: 'u2',
+        prestacion: prestacionPorId('fono-lenguaje'),
+        profesional: profesionalPorId('p5'),
+        fecha: hace(150, 15, 30),
+        modalidad: Modalidad.presencial,
+        estado: EstadoCita.atendida,
+        sala: 'Box 3',
+      ),
     ];
   }
 
   void agendar(Cita c) => state = [...state, c];
 
   void anular(String id) => state = [
-        for (final c in state)
-          if (c.id == id) c.copyWith(estado: EstadoCita.anulada) else c,
-      ];
+    for (final c in state)
+      if (c.id == id) c.copyWith(estado: EstadoCita.anulada) else c,
+  ];
 }
 
-final citasProvider = NotifierProvider<CitasNotifier, List<Cita>>(CitasNotifier.new);
+final citasProvider = NotifierProvider<CitasNotifier, List<Cita>>(
+  CitasNotifier.new,
+);
 
 final informesProvider = Provider<List<Informe>>((ref) {
   final hoy = DateTime.now();
@@ -68,7 +122,8 @@ final informesProvider = Provider<List<Informe>>((ref) {
       examen: 'Ecografía músculo esquelética de hombro derecho',
       fecha: DateTime(hoy.year, hoy.month, hoy.day - 7),
       medicoInformante: 'Helmuth Riedel Stolzenbach',
-      hallazgos: 'Tendones del manguito rotador de espesor y ecoestructura conservados. '
+      hallazgos:
+          'Tendones del manguito rotador de espesor y ecoestructura conservados. '
           'No se observan roturas ni colecciones. Bursa subacromio-subdeltoidea sin distensión.',
       impresion: 'Ecografía de hombro derecho sin alteraciones significativas.',
       numeroImagenes: 8,
@@ -79,7 +134,8 @@ final informesProvider = Provider<List<Informe>>((ref) {
       examen: 'Ecografía abdominal',
       fecha: DateTime(hoy.year, hoy.month, hoy.day - 54),
       medicoInformante: 'Helmuth Riedel Stolzenbach',
-      hallazgos: 'Hígado de tamaño normal y ecogenicidad conservada. Vesícula biliar de paredes finas, '
+      hallazgos:
+          'Hígado de tamaño normal y ecogenicidad conservada. Vesícula biliar de paredes finas, '
           'sin cálculos. Páncreas, bazo y riñones sin alteraciones.',
       impresion: 'Ecografía abdominal sin hallazgos patológicos.',
       numeroImagenes: 12,
@@ -103,9 +159,26 @@ class NotificacionesNotifier extends Notifier<List<Notificacion>> {
   List<Notificacion> build() {
     final hoy = DateTime.now();
     return [
-      Notificacion(id: 'n1', titulo: 'Su informe está disponible', mensaje: 'El informe de su ecografía de hombro ya puede descargarse en «Mis exámenes».', fecha: DateTime(hoy.year, hoy.month, hoy.day - 6, 9, 10)),
-      Notificacion(id: 'n2', titulo: 'Diríjase al box de ecografía', mensaje: '¡Ya puede ingresar a su examen! Diríjase al box de ecografía, piso 2.', fecha: DateTime(hoy.year, hoy.month, hoy.day - 7, 14, 18), leida: true),
-      Notificacion(id: 'n3', titulo: 'Recordatorio de cita', mensaje: 'Mañana tiene agendada una ecografía músculo esquelética a las 14:30 hrs.', fecha: DateTime(hoy.year, hoy.month, hoy.day - 8, 10, 0), leida: true),
+      Notificacion(
+        id: 'n1',
+        titulo: 'Su informe está disponible',
+        mensaje: 'El informe de su ecografía de hombro ya puede descargarse en «Mis exámenes».',
+        fecha: DateTime(hoy.year, hoy.month, hoy.day - 6, 9, 10),
+      ),
+      Notificacion(
+        id: 'n2',
+        titulo: 'Diríjase al box de ecografía',
+        mensaje: '¡Ya puede ingresar a su examen! Diríjase al box de ecografía, piso 2.',
+        fecha: DateTime(hoy.year, hoy.month, hoy.day - 7, 14, 18),
+        leida: true,
+      ),
+      Notificacion(
+        id: 'n3',
+        titulo: 'Recordatorio de cita',
+        mensaje: 'Mañana tiene agendada una ecografía músculo esquelética a las 14:30 hrs.',
+        fecha: DateTime(hoy.year, hoy.month, hoy.day - 8, 10, 0),
+        leida: true,
+      ),
     ];
   }
 
@@ -114,13 +187,21 @@ class NotificacionesNotifier extends Notifier<List<Notificacion>> {
 }
 
 final notificacionesProvider =
-    NotifierProvider<NotificacionesNotifier, List<Notificacion>>(NotificacionesNotifier.new);
+    NotifierProvider<NotificacionesNotifier, List<Notificacion>>(
+      NotificacionesNotifier.new,
+    );
 
-final noLeidasProvider =
-    Provider<int>((ref) => ref.watch(notificacionesProvider).where((n) => !n.leida).length);
+final noLeidasProvider = Provider<int>(
+  (ref) => ref.watch(notificacionesProvider).where((n) => !n.leida).length,
+);
 
 class AjustesNotificaciones {
-  const AjustesNotificaciones({this.recordatorios = true, this.llamadoBox = true, this.informes = true, this.novedades = false});
+  const AjustesNotificaciones({
+    this.recordatorios = true,
+    this.llamadoBox = true,
+    this.informes = true,
+    this.novedades = false,
+  });
   final bool recordatorios;
   final bool llamadoBox;
   final bool informes;
@@ -131,16 +212,23 @@ class AjustesNotifier extends Notifier<AjustesNotificaciones> {
   @override
   AjustesNotificaciones build() => const AjustesNotificaciones();
 
-  void set({bool? recordatorios, bool? llamadoBox, bool? informes, bool? novedades}) =>
-      state = AjustesNotificaciones(
-        recordatorios: recordatorios ?? state.recordatorios,
-        llamadoBox: llamadoBox ?? state.llamadoBox,
-        informes: informes ?? state.informes,
-        novedades: novedades ?? state.novedades,
-      );
+  void set({
+    bool? recordatorios,
+    bool? llamadoBox,
+    bool? informes,
+    bool? novedades,
+  }) => state = AjustesNotificaciones(
+    recordatorios: recordatorios ?? state.recordatorios,
+    llamadoBox: llamadoBox ?? state.llamadoBox,
+    informes: informes ?? state.informes,
+    novedades: novedades ?? state.novedades,
+  );
 }
 
-final ajustesProvider = NotifierProvider<AjustesNotifier, AjustesNotificaciones>(AjustesNotifier.new);
+final ajustesProvider =
+    NotifierProvider<AjustesNotifier, AjustesNotificaciones>(
+      AjustesNotifier.new,
+    );
 
 class FavoritosNotifier extends Notifier<Set<String>> {
   @override
@@ -150,25 +238,33 @@ class FavoritosNotifier extends Notifier<Set<String>> {
       state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
 }
 
-final favoritosProvider = NotifierProvider<FavoritosNotifier, Set<String>>(FavoritosNotifier.new);
+final favoritosProvider = NotifierProvider<FavoritosNotifier, Set<String>>(
+  FavoritosNotifier.new,
+);
 
 /// Prestaciones seleccionadas en el cotizador (se conservan al navegar).
 class CotizacionNotifier extends Notifier<List<String>> {
   @override
   List<String> build() => [];
 
-  void alternar(String id) =>
-      state = state.contains(id) ? state.where((e) => e != id).toList() : [...state, id];
+  void alternar(String id) => state = state.contains(id)
+      ? state.where((e) => e != id).toList()
+      : [...state, id];
   void quitar(String id) => state = state.where((e) => e != id).toList();
   void limpiar() => state = [];
 }
 
-final cotizacionProvider = NotifierProvider<CotizacionNotifier, List<String>>(CotizacionNotifier.new);
+final cotizacionProvider = NotifierProvider<CotizacionNotifier, List<String>>(
+  CotizacionNotifier.new,
+);
 
 class DescargasNotifier extends Notifier<List<String>> {
   @override
   List<String> build() => [];
-  void agregar(String nombre) => state = state.contains(nombre) ? state : [nombre, ...state];
+  void agregar(String nombre) =>
+      state = state.contains(nombre) ? state : [nombre, ...state];
 }
 
-final descargasProvider = NotifierProvider<DescargasNotifier, List<String>>(DescargasNotifier.new);
+final descargasProvider = NotifierProvider<DescargasNotifier, List<String>>(
+  DescargasNotifier.new,
+);

@@ -46,14 +46,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   const Center(child: LogoCentro(tamano: 30)),
                   const SizedBox(height: 40),
-                  const Text('Bienvenido(a)', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                  const Text(
+                    'Bienvenido(a)',
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 6),
-                  const Text('Ingrese con su RUT para agendar, revisar sus citas y descargar sus informes.',
-                      style: TextStyle(color: AppColors.textoSecundario, fontSize: 15)),
+                  const Text(
+                    'Ingrese con su RUT para agendar, revisar sus citas y descargar sus informes.',
+                    style: TextStyle(
+                      color: AppColors.textoSecundario,
+                      fontSize: 15,
+                    ),
+                  ),
                   const SizedBox(height: 28),
                   TextField(
                     controller: _rut,
-                    decoration: const InputDecoration(labelText: 'RUT', prefixIcon: Icon(Icons.badge_outlined)),
+                    decoration: const InputDecoration(
+                      labelText: 'RUT',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -63,7 +74,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       labelText: 'Clave',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
-                        icon: Icon(_ocultar ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        icon: Icon(
+                          _ocultar
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                         onPressed: () => setState(() => _ocultar = !_ocultar),
                       ),
                     ),
@@ -72,20 +87,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => mostrarAviso(context, 'Prototipo: se enviaría un enlace de recuperación a su correo.'),
+                      onPressed: () => mostrarAviso(
+                        context,
+                        'Prototipo: se enviaría un enlace de recuperación a su correo.',
+                      ),
                       child: const Text('¿Olvidó su clave?'),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton(onPressed: _ingresar, child: const Text('Ingresar')),
+                  FilledButton(
+                    onPressed: _ingresar,
+                    child: const Text('Ingresar'),
+                  ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    onPressed: () => mostrarAviso(context, 'Prototipo: aquí se abriría el formulario de registro.'),
+                    onPressed: () => mostrarAviso(
+                      context,
+                      'Prototipo: aquí se abriría el formulario de registro.',
+                    ),
                     child: const Text('Crear cuenta'),
                   ),
                   const SizedBox(height: 24),
-                  const Text('Prototipo con datos de demostración.',
-                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.textoSecundario, fontSize: 13)),
+                  const Text(
+                    'Prototipo con datos de demostración.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textoSecundario,
+                      fontSize: 13,
+                    ),
+                  ),
                 ],
               ),
             ),

@@ -22,7 +22,12 @@ ThemeData construirTema() {
     secondary: AppColors.acento,
     surface: Colors.white,
   );
-  final base = ThemeData(colorScheme: esquema, useMaterial3: true, scaffoldBackgroundColor: Colors.white, fontFamily: 'Nunito');
+  final base = ThemeData(
+    colorScheme: esquema,
+    useMaterial3: true,
+    scaffoldBackgroundColor: Colors.white,
+    fontFamily: 'Nunito',
+  );
   return base.copyWith(
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
@@ -31,12 +36,19 @@ ThemeData construirTema() {
       scrolledUnderElevation: 0,
       centerTitle: true,
     ),
-    textTheme: base.textTheme.apply(bodyColor: AppColors.texto, displayColor: AppColors.texto),
+    textTheme: base.textTheme.apply(
+      bodyColor: AppColors.texto,
+      displayColor: AppColors.texto,
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: 'Nunito', fontSize: 17, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: 'Nunito',
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -44,21 +56,35 @@ ThemeData construirTema() {
         minimumSize: const Size.fromHeight(52),
         shape: const StadiumBorder(),
         side: const BorderSide(color: AppColors.primario),
-        textStyle: const TextStyle(fontFamily: 'Nunito', fontSize: 17, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: 'Nunito',
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.fondoTarjeta,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: const Color(0xFFF0F0F0),
       selectedColor: AppColors.primario,
       side: BorderSide.none,
       shape: const StadiumBorder(),
-      labelStyle: const TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w600),
-      secondaryLabelStyle: const TextStyle(fontFamily: 'Nunito', color: Colors.white, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(
+        fontFamily: 'Nunito',
+        fontWeight: FontWeight.w600,
+      ),
+      secondaryLabelStyle: const TextStyle(
+        fontFamily: 'Nunito',
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+      ),
       checkmarkColor: Colors.white,
     ),
     dividerTheme: const DividerThemeData(color: AppColors.borde, space: 1),

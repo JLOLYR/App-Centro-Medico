@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
-String formatoPesos(num valor) => '\$${NumberFormat.decimalPattern('es_CL').format(valor.round())}';
+String formatoPesos(num valor) =>
+    '\$${NumberFormat.decimalPattern('es_CL').format(valor.round())}';
 
 String fechaLarga(DateTime f) {
   final t = DateFormat("EEE, d MMM y", 'es').format(f);

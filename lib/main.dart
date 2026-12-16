@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,10 @@ class AppCentroMedico extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: nombreCentro,
+      // Permite desplazar listas y carruseles arrastrando con el mouse (web y escritorio).
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: PointerDeviceKind.values.toSet(),
+      ),
       debugShowCheckedModeBanner: false,
       theme: construirTema(),
       routerConfig: ref.watch(routerProvider),
@@ -27,7 +33,10 @@ class AppCentroMedico extends ConsumerWidget {
       builder: (context, child) => ColoredBox(
         color: const Color(0xFFE8F1FB),
         child: Center(
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: child),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: child,
+          ),
         ),
       ),
       locale: const Locale('es', 'CL'),
