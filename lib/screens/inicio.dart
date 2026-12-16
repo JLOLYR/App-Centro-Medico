@@ -70,39 +70,35 @@ class InicioScreen extends ConsumerWidget {
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
           ),
-          SizedBox(
-            height: 112,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _Acceso(
-                  icono: Icons.description_outlined,
-                  texto: 'Mis exámenes',
-                  onTap: () => context.go('/inicio/examenes'),
-                ),
-                _Acceso(
-                  icono: Icons.family_restroom_outlined,
-                  texto: 'Mi familia',
-                  onTap: () => context.go('/menu/familia'),
-                ),
-                _Acceso(
-                  icono: Icons.favorite_border,
-                  texto: 'Mis médicos',
-                  onTap: () => context.go('/menu/medicos'),
-                ),
-                _Acceso(
-                  icono: Icons.request_quote_outlined,
-                  texto: 'Cotizar',
-                  onTap: () => context.go('/cotizar'),
-                ),
-                _Acceso(
-                  icono: Icons.download_outlined,
-                  texto: 'Descargas',
-                  onTap: () => context.go('/menu/descargas'),
-                ),
-              ],
-            ),
+          FilaDesplazable(
+            alto: 112,
+            children: [
+              _Acceso(
+                icono: Icons.description_outlined,
+                texto: 'Mis exámenes',
+                onTap: () => context.go('/inicio/examenes'),
+              ),
+              _Acceso(
+                icono: Icons.family_restroom_outlined,
+                texto: 'Mi familia',
+                onTap: () => context.go('/menu/familia'),
+              ),
+              _Acceso(
+                icono: Icons.favorite_border,
+                texto: 'Mis médicos',
+                onTap: () => context.go('/menu/medicos'),
+              ),
+              _Acceso(
+                icono: Icons.request_quote_outlined,
+                texto: 'Cotizar',
+                onTap: () => context.go('/cotizar'),
+              ),
+              _Acceso(
+                icono: Icons.download_outlined,
+                texto: 'Descargas',
+                onTap: () => context.go('/menu/descargas'),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           const _Carrusel(),
@@ -358,6 +354,15 @@ class _CarruselState extends State<_Carrusel> {
     });
   }
 
+  void _ir(int i) {
+    final destino = (i + _banners.length) % _banners.length;
+    _controlador.animateToPage(
+      destino,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -393,54 +398,60 @@ class _CarruselState extends State<_Carrusel> {
       children: [
         SizedBox(
           height: 170,
-          child: PageView.builder(
-            controller: _controlador,
-            itemCount: _banners.length,
-            onPageChanged: (p) => setState(() => _pagina = p),
-            itemBuilder: (_, i) {
-              final b = _banners[i];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: b.color,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            b.titulo,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            b.texto,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _controlador,
+                itemCount: _banners.length,
+                onPageChanged: (p) => setState(() => _pagina = p),
+                itemBuilder: (_, i) {
+                  final b = _banners[i];
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: b.color,
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                    Icon(b.icono, color: Colors.white70, size: 60),
-                  ],
-                ),
-              );
-            },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                b.titulo,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                b.texto,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(b.icono, color: Colors.white70, size: 60),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              BotonFlecha(izquierda: true, onPressed: () => _ir(_pagina - 1)),
+              BotonFlecha(izquierda: false, onPressed: () => _ir(_pagina + 1)),
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -527,6 +538,102 @@ class SaludPreventivaScreen extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Fila horizontal que se puede deslizar con el dedo, arrastrar con el mouse
+/// o mover con las flechas laterales.
+class FilaDesplazable extends StatefulWidget {
+  const FilaDesplazable({
+    super.key,
+    required this.alto,
+    required this.children,
+  });
+  final double alto;
+  final List<Widget> children;
+
+  @override
+  State<FilaDesplazable> createState() => _FilaDesplazableState();
+}
+
+class _FilaDesplazableState extends State<FilaDesplazable> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _mover(double delta) {
+    if (!_scroll.hasClients) return;
+    final destino = (_scroll.offset + delta).clamp(
+      0.0,
+      _scroll.position.maxScrollExtent,
+    );
+    _scroll.animateTo(
+      destino,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: widget.alto,
+      child: Stack(
+        children: [
+          ListView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: widget.children,
+          ),
+          BotonFlecha(izquierda: true, onPressed: () => _mover(-220)),
+          BotonFlecha(izquierda: false, onPressed: () => _mover(220)),
+        ],
+      ),
+    );
+  }
+}
+
+class BotonFlecha extends StatelessWidget {
+  const BotonFlecha({
+    super.key,
+    required this.izquierda,
+    required this.onPressed,
+  });
+  final bool izquierda;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: izquierda ? 2 : null,
+      right: izquierda ? null : 2,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.92),
+          shape: const CircleBorder(),
+          elevation: 2,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(
+                izquierda ? Icons.chevron_left : Icons.chevron_right,
+                color: AppColors.primario,
+                size: 26,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
