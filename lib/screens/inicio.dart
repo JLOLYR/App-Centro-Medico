@@ -1,0 +1,393 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/app_state.dart';
+import '../data/demo_data.dart';
+import '../data/models.dart';
+import '../theme.dart';
+import '../utils.dart';
+import '../widgets/comunes.dart';
+import 'reservar.dart';
+
+class InicioScreen extends ConsumerWidget {
+  const InicioScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usuario = ref.watch(sesionProvider);
+    final verificado = ref.watch(telefonoVerificadoProvider);
+    final noLeidas = ref.watch(noLeidasProvider);
+    final ahora = DateTime.now();
+    final proximas = ref
+        .watch(citasProvider)
+        .where((c) => c.estado == EstadoCita.programada && c.fecha.isAfter(ahora))
+        .toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
+
+    return Scaffold(
+      appBar: barraSuperior(context, mostrarAtras: false, acciones: [
+        IconButton(
+          tooltip: 'Notificaciones',
+          onPressed: () => context.push('/notificaciones'),
+          icon: Badge(isLabelVisible: noLeidas > 0, label: Text('$noLeidas'), child: const Icon(Icons.notifications_none, size: 28)),
+        ),
+        const SizedBox(width: 8),
+      ]),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          if (!verificado) const _BannerVerificar(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Text('¡Hola, ${usuario?.primerNombre ?? ''}!', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+          ),
+          if (proximas.isEmpty)
+            const _TarjetaSinCitas()
+          else
+            _TarjetaProximaCita(cita: proximas.first, total: proximas.length),
+          const SizedBox(height: 12),
+          _TarjetaPreventiva(onTap: () => context.go('/inicio/preventiva')),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
+            child: Text('Mis accesos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          ),
+          SizedBox(
+            height: 112,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _Acceso(icono: Icons.description_outlined, texto: 'Mis exámenes', onTap: () => context.go('/inicio/examenes')),
+                _Acceso(icono: Icons.family_restroom_outlined, texto: 'Mi familia', onTap: () => context.go('/menu/familia')),
+                _Acceso(icono: Icons.favorite_border, texto: 'Mis médicos', onTap: () => context.go('/menu/medicos')),
+                _Acceso(icono: Icons.request_quote_outlined, texto: 'Cotizar', onTap: () => context.go('/cotizar')),
+                _Acceso(icono: Icons.download_outlined, texto: 'Descargas', onTap: () => context.go('/menu/descargas')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _Carrusel(),
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerVerificar extends ConsumerWidget {
+  const _BannerVerificar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      color: AppColors.banner,
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline, color: AppColors.primario),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: 'Verifique su número de teléfono\n', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+              TextSpan(text: 'para recibir sus códigos y avisos también por SMS.', style: TextStyle(fontSize: 14.5)),
+            ])),
+          ),
+          TextButton(onPressed: () => _dialogoVerificar(context, ref), child: const Text('Verificar')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _dialogoVerificar(BuildContext context, WidgetRef ref) async {
+    final codigo = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Verificar teléfono'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Enviamos un código a ${ref.read(sesionProvider)?.telefono ?? 'su teléfono'}. En el prototipo, ingrese 1234.'),
+            const SizedBox(height: 12),
+            TextField(controller: codigo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Código')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(c, codigo.text.trim() == '1234'), child: const Text('Verificar')),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    if (ok == true) {
+      ref.read(telefonoVerificadoProvider.notifier).verificar();
+      mostrarAviso(context, 'Teléfono verificado correctamente.');
+    } else if (ok == false && codigo.text.isNotEmpty) {
+      mostrarAviso(context, 'El código no es válido.');
+    }
+  }
+}
+
+class _TarjetaSinCitas extends StatelessWidget {
+  const _TarjetaSinCitas();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Tarjeta(
+      child: Column(
+        children: [
+          const CircleAvatar(radius: 30, backgroundColor: AppColors.primarioClaro, child: Icon(Icons.event, color: AppColors.primario, size: 30)),
+          const SizedBox(height: 14),
+          const Text('Sin citas programadas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          const Text('Por ahora no tiene citas agendadas.', style: TextStyle(color: AppColors.textoSecundario, fontSize: 15)),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => context.push('/reservar'), child: const Text('Agendar una cita')),
+        ],
+      ),
+    );
+  }
+}
+
+class _TarjetaProximaCita extends StatelessWidget {
+  const _TarjetaProximaCita({required this.cita, required this.total});
+  final Cita cita;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Tarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Text('Su próxima cita', style: TextStyle(fontSize: 15, color: AppColors.textoSecundario)),
+            const Spacer(),
+            if (total > 1) Etiqueta('$total programadas', color: AppColors.primario),
+          ]),
+          const SizedBox(height: 10),
+          Text(cita.prestacion.nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(cita.profesional.nombre, style: const TextStyle(color: AppColors.textoSecundario)),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.primario),
+            const SizedBox(width: 6),
+            Text(fechaLarga(cita.fecha)),
+            const SizedBox(width: 16),
+            const Icon(Icons.schedule, size: 18, color: AppColors.primario),
+            const SizedBox(width: 6),
+            Text(hora(cita.fecha)),
+          ]),
+          const SizedBox(height: 14),
+          OutlinedButton(onPressed: () => context.go('/citas/${cita.id}'), child: const Text('Ver detalle')),
+        ],
+      ),
+    );
+  }
+}
+
+class _TarjetaPreventiva extends StatelessWidget {
+  const _TarjetaPreventiva({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Material(
+        color: AppColors.primarioClaro,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Etiqueta('${preventivosDemo.length} preventivos recomendados', color: AppColors.primario, icono: Icons.auto_awesome),
+                      const SizedBox(height: 10),
+                      const Text('Mi salud preventiva', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      const Text('Le mostramos los controles preventivos recomendados para usted.',
+                          style: TextStyle(color: AppColors.textoSecundario)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.health_and_safety_outlined, size: 54, color: AppColors.primario),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tarjeta extends StatelessWidget {
+  const _Tarjeta({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 12, offset: Offset(0, 3))],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Acceso extends StatelessWidget {
+  const _Acceso({required this.icono, required this.texto, required this.onTap});
+  final IconData icono;
+  final String texto;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Material(
+        color: AppColors.fondoTarjeta,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            width: 104,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icono, size: 32, color: AppColors.primario),
+                const SizedBox(height: 8),
+                Text(texto, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Carrusel extends StatefulWidget {
+  const _Carrusel();
+
+  @override
+  State<_Carrusel> createState() => _CarruselState();
+}
+
+class _CarruselState extends State<_Carrusel> {
+  int _pagina = 0;
+
+  static const _banners = [
+    (titulo: 'Ecografías con médico radiólogo', texto: 'Mamaria, abdominal, tiroidea, doppler y más, sin viajar a Temuco.', icono: Icons.monitor_heart_outlined, color: AppColors.primario),
+    (titulo: 'Primer centro médico privado de Padre Las Casas', texto: 'Atención cercana, precios accesibles y estacionamiento gratuito.', icono: Icons.local_hospital_outlined, color: Color(0xFF0296B2)),
+    (titulo: '8 especialidades', texto: 'Medicina general, matrona, kinesiología, fonoaudiología, psicología, podología y masoterapia.', icono: Icons.groups_2_outlined, color: Color(0xFF014A96)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 170,
+          child: PageView.builder(
+            controller: PageController(viewportFraction: 0.9),
+            itemCount: _banners.length,
+            onPageChanged: (p) => setState(() => _pagina = p),
+            itemBuilder: (_, i) {
+              final b = _banners[i];
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: b.color, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(b.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Text(b.texto, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                        ],
+                      ),
+                    ),
+                    Icon(b.icono, color: Colors.white70, size: 60),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _banners.length; i++)
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: i == _pagina ? AppColors.primario : AppColors.borde),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class SaludPreventivaScreen extends ConsumerWidget {
+  const SaludPreventivaScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      appBar: barraSuperior(context),
+      body: ListView(
+        children: [
+          const TituloPantalla('Mi salud preventiva', subtitulo: 'Controles recomendados según su edad y sexo.'),
+          for (final p in preventivosDemo)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(border: Border.all(color: AppColors.borde), borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.titulo, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text(p.detalle, style: const TextStyle(color: AppColors.textoSecundario)),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () {
+                        final prest = prestacionPorId(p.prestacionId);
+                        ref.read(reservaProvider.notifier).iniciarConPrestacion(prest, ref.read(sesionProvider)!.id);
+                        context.push('/reservar/hora');
+                      },
+                      child: const Text('Agendar'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
