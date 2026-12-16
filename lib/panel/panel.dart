@@ -4,14 +4,17 @@ import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'datos_panel.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
 import '../data/demo_data.dart' show nombreCentro;
 import '../theme.dart';
 import '../widgets/comunes.dart';
 
-SupabaseClient get _db => Supabase.instance.client;
+/// Fuente de datos activa (Supabase o vista previa). Se asigna en main.
+late PanelDatos datos;
 
 final _fechaLarga = DateFormat("EEEE d 'de' MMMM", 'es');
 final _fechaCorta = DateFormat('dd-MM-yyyy', 'es');
@@ -41,25 +44,39 @@ Future<bool> _hacer(
   return false;
 }
 
-Future<void> _abrirArchivo(BuildContext context, String path) => _hacer(
-  context,
-  () async {
-    final url = await _db.storage.from('documentos').createSignedUrl(path, 300);
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  },
-);
-
-/// Perfil del usuario del panel.
-class Usuario {
-  const Usuario(this.nombre, this.rol, this.profesionalId);
-  final String nombre;
-  final String rol; // admin | secretaria | profesional
-  final String? profesionalId;
-  bool get gestiona => rol == 'admin' || rol == 'secretaria';
-}
+Future<void> _abrirArchivo(BuildContext context, String path) =>
+    _hacer(context, () async {
+      final url = await datos.urlArchivo(path);
+      if (url == null) {
+        if (context.mounted) {
+          mostrarAviso(context, 'Vista previa: aquí se abriría el PDF.');
+        }
+        return;
+      }
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    });
 
 // ===========================================================================
 // Aplicación y acceso
+
+/// Tema de la app, con botones de ancho natural (en escritorio no ocupan
+/// todo el ancho como en el teléfono).
+ThemeData _temaPanel() {
+  final t = construirTema();
+  const tam = Size(64, 44);
+  return t.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: t.filledButtonTheme.style?.copyWith(
+        minimumSize: const WidgetStatePropertyAll(tam),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: t.outlinedButtonTheme.style?.copyWith(
+        minimumSize: const WidgetStatePropertyAll(tam),
+      ),
+    ),
+  );
+}
 
 class PanelApp extends StatelessWidget {
   const PanelApp({super.key});
@@ -68,52 +85,24 @@ class PanelApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Panel · $nombreCentro',
     debugShowCheckedModeBanner: false,
-    theme: construirTema(),
+    theme: _temaPanel(),
     locale: const Locale('es', 'CL'),
     supportedLocales: const [Locale('es', 'CL'), Locale('es')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: modoDemo ? const _SinConfiguracion() : const _Puerta(),
-  );
-}
-
-class _SinConfiguracion extends StatelessWidget {
-  const _SinConfiguracion();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: EstadoVacio(
-      titulo: 'Panel sin servidor',
-      mensaje: 'Compile el panel con SUPABASE_URL y SUPABASE_KEY para conectarlo a la base del centro.',
-      icono: Icons.cloud_off_outlined,
-    ),
+    home: const _Puerta(),
   );
 }
 
 class _Puerta extends StatelessWidget {
   const _Puerta();
 
-  Future<Usuario?> _perfil() async {
-    final uid = _db.auth.currentUser?.id;
-    if (uid == null) return null;
-    final f = await _db
-        .from('personal')
-        .select()
-        .eq('user_id', uid)
-        .maybeSingle();
-    if (f == null) return null;
-    return Usuario(
-      f['nombre'] as String,
-      f['rol'] as String,
-      f['profesional_id'] as String?,
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => StreamBuilder<AuthState>(
-    stream: _db.auth.onAuthStateChange,
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: datos.cambiosSesion,
     builder: (context, _) {
-      if (_db.auth.currentSession == null) return const _Ingreso();
+      if (!datos.sesionAbierta) return const _Ingreso();
       return FutureBuilder<Usuario?>(
-        future: _perfil(),
+        future: datos.perfil(),
         builder: (context, s) {
           if (s.connectionState != ConnectionState.done) {
             return const Scaffold(
@@ -129,7 +118,7 @@ class _Puerta extends StatelessWidget {
                     'Su cuenta no está registrada como personal del centro.',
                 icono: Icons.lock_outline,
                 accion: FilledButton(
-                  onPressed: () => _db.auth.signOut(),
+                  onPressed: () => datos.salir(),
                   child: const Text('Salir'),
                 ),
               ),
@@ -157,10 +146,7 @@ class _IngresoState extends State<_Ingreso> {
     setState(() => _ocupado = true);
     await _hacer(
       context,
-      () => _db.auth.signInWithPassword(
-        email: _correo.text.trim(),
-        password: _clave.text,
-      ),
+      () => datos.ingresar(_correo.text.trim(), _clave.text),
     );
     if (mounted) setState(() => _ocupado = false);
   }
@@ -184,6 +170,41 @@ class _IngresoState extends State<_Ingreso> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textoSecundario),
               ),
+              if (datos.esDemo)
+                Container(
+                  margin: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.banner,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'Vista previa con datos de ejemplo. Elija con qué perfil entrar y '
+                    'presione «Ingresar», sin escribir correo ni clave.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ),
+              if (datos case final PanelDemo d) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<Usuario>(
+                  initialValue: d.usuario,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Entrar como'),
+                  items: [
+                    for (final u in d.perfilesDemo)
+                      DropdownMenuItem(
+                        value: u,
+                        child: Text(
+                          u.rol == 'secretaria'
+                              ? u.nombre
+                              : '${u.nombre} (profesional)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (u) => d.usuario = u!,
+                ),
+              ],
               const SizedBox(height: 24),
               TextField(
                 controller: _correo,
@@ -261,7 +282,7 @@ class _InicioState extends State<_Inicio> {
                       IconButton(
                         tooltip: 'Salir',
                         icon: const Icon(Icons.logout),
-                        onPressed: () => _db.auth.signOut(),
+                        onPressed: () => datos.salir(),
                       ),
                     ],
                   ),
@@ -324,39 +345,30 @@ class _AgendaState extends State<_Agenda> {
     _profesional = widget.usuario.gestiona
         ? null
         : widget.usuario.profesionalId;
-    _db.from('profesionales').select().order('nombre').then((p) {
+    datos.profesionales().then((p) {
       if (mounted) setState(() => _profesionales = p);
     });
     _cargar();
   }
 
   void _cargar() {
-    final desde = DateTime(_dia.year, _dia.month, _dia.day);
-    var q = _db
-        .from('citas')
-        .select(
-          '*, pacientes(id, nombre, rut, telefono), prestaciones(nombre), profesionales(nombre)',
-        )
-        .gte('inicio', desde.toUtc().toIso8601String())
-        .lt(
-          'inicio',
-          desde.add(const Duration(days: 1)).toUtc().toIso8601String(),
-        );
-    if (_profesional != null) q = q.eq('profesional_id', _profesional!);
-    setState(() => _citas = q.order('inicio'));
+    final f = datos.citasDelDia(_dia, _profesional);
+    setState(() {
+      _citas = f;
+    });
   }
 
   Future<void> _estado(Map<String, dynamic> c, String estado) => _hacer(
     context,
-    () => _db.from('citas').update({'estado': estado}).eq('id', c['id']),
+    () => datos.actualizar('citas', c['id'] as Object, {'estado': estado}),
   ).then((_) => _cargar());
 
   Future<void> _llamarBox(Map<String, dynamic> c) async {
     final sala = await _pedirTexto(context, 'Box o sala', c['sala'] as String?);
     if (sala == null || !mounted) return;
     await _hacer(context, () async {
-      await _db.from('citas').update({'sala': sala}).eq('id', c['id']);
-      await _db.from('notificaciones').insert({
+      await datos.actualizar('citas', c['id'] as Object, {'sala': sala});
+      await datos.notificar({
         'paciente_id': c['paciente_id'],
         'tipo': 'llamado',
         'titulo': 'Diríjase a $sala',
@@ -371,10 +383,7 @@ class _AgendaState extends State<_Agenda> {
     if (motivo == null || !mounted) return;
     await _hacer(
       context,
-      () => _db.rpc(
-        'anular_cita',
-        params: {'p_cita': c['id'], 'p_motivo': motivo},
-      ),
+      () => datos.anularCita(c['id'] as String, motivo),
       exito: 'Cita anulada.',
     );
     _cargar();
@@ -444,6 +453,7 @@ class _AgendaState extends State<_Agenda> {
               SizedBox(
                 width: 280,
                 child: DropdownButtonFormField<String?>(
+                  isExpanded: true,
                   initialValue: _profesional,
                   decoration: const InputDecoration(labelText: 'Profesional'),
                   items: [
@@ -633,40 +643,30 @@ class _NuevaCitaState extends State<_NuevaCita> {
   void initState() {
     super.initState();
     _paciente = widget.paciente;
-    _db
-        .from('prestaciones')
-        .select()
-        .eq('activo', true)
-        .order('nombre')
-        .then((v) => mounted ? setState(() => _prestaciones = v) : null);
-    _db
-        .from('profesionales')
-        .select()
-        .eq('activo', true)
-        .then((v) => mounted ? setState(() => _profesionales = v) : null);
+    datos.prestaciones().then(
+      (v) => mounted ? setState(() => _prestaciones = v) : null,
+    );
+    datos.profesionales().then(
+      (v) => mounted ? setState(() => _profesionales = v) : null,
+    );
   }
 
   Future<void> _buscar() => _hacer(context, () async {
-    final rut = await _db.rpc('normalizar_rut', params: {'p': _rut.text});
-    final p = await _db.from('pacientes').select().eq('rut', rut).maybeSingle();
+    final rut = await datos.normalizarRut(_rut.text);
+    final p = await datos.pacientePorRut(rut);
     setState(() {
       _paciente = p;
       _buscado = true;
-      _rut.text = rut as String;
+      _rut.text = rut;
     });
   });
 
   Future<void> _cargarHoras() async {
     if (_profesional == null || _dia == null) return;
     await _hacer(context, () async {
-      final h = await _db.rpc(
-        'horas_disponibles',
-        params: {'p_profesional': _profesional, 'p_dia': _iso(_dia!)},
-      );
+      final h = await datos.horasDisponibles(_profesional!, _dia!);
       setState(() {
-        _horas = [
-          for (final x in h as List) DateTime.parse(x as String).toLocal(),
-        ];
+        _horas = h;
         _hora = null;
       });
     });
@@ -676,25 +676,18 @@ class _NuevaCitaState extends State<_NuevaCita> {
     setState(() => _ocupado = true);
     final ok = await _hacer(context, () async {
       var pac = _paciente;
-      pac ??= await _db
-          .from('pacientes')
-          .insert({
-            'rut': _rut.text,
-            'nombre': _nombre.text.trim(),
-            'telefono': _telefono.text.trim().isEmpty
-                ? null
-                : _telefono.text.trim(),
-          })
-          .select()
-          .single();
-      await _db.rpc(
-        'reservar_cita',
-        params: {
-          'p_paciente': pac['id'],
-          'p_profesional': _profesional,
-          'p_prestacion': _prestacion!['id'],
-          'p_inicio': _hora!.toUtc().toIso8601String(),
-        },
+      pac ??= await datos.crearPaciente({
+        'rut': _rut.text,
+        'nombre': _nombre.text.trim(),
+        'telefono': _telefono.text.trim().isEmpty
+            ? null
+            : _telefono.text.trim(),
+      });
+      await datos.reservar(
+        pac['id'] as String,
+        _profesional!,
+        _prestacion!['id'] as String,
+        _hora!,
       );
     }, exito: 'Cita agendada.');
     if (!mounted) return;
@@ -793,6 +786,7 @@ class _NuevaCitaState extends State<_NuevaCita> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 key: ValueKey(_prestacion?['id']),
                 decoration: const InputDecoration(labelText: 'Profesional'),
                 items: [
@@ -899,11 +893,9 @@ class _DocumentoState extends State<_Documento> {
   void initState() {
     super.initState();
     _profesional = widget.profesionalId;
-    _db
-        .from('profesionales')
-        .select()
-        .eq('activo', true)
-        .then((v) => mounted ? setState(() => _profesionales = v) : null);
+    datos.profesionales().then(
+      (v) => mounted ? setState(() => _profesionales = v) : null,
+    );
   }
 
   Future<void> _elegir() async {
@@ -924,30 +916,24 @@ class _DocumentoState extends State<_Documento> {
           final bytes = await _archivo!.readAsBytes();
           ruta =
               '${widget.pacienteId}/${widget.tipo}/${DateTime.now().millisecondsSinceEpoch}.pdf';
-          await _db.storage
-              .from('documentos')
-              .uploadBinary(
-                ruta,
-                bytes,
-                fileOptions: const FileOptions(contentType: 'application/pdf'),
-              );
+          await datos.subirPdf(ruta, bytes);
         }
         final base = {
           'paciente_id': widget.pacienteId,
           'cita_id': widget.citaId,
           'profesional_id': _profesional,
           'archivo_path': ruta,
-          'subido_por': _db.auth.currentUser?.id,
+          'subido_por': datos.uid,
           'estado': _publicar ? 'disponible' : 'en_proceso',
         };
         if (_esInforme) {
-          await _db.from('informes').insert({
+          await datos.insertar('informes', {
             ...base,
             'examen': _examen.text.trim(),
             'impresion': _impresion.text.trim(),
           });
         } else {
-          await _db.from('recetas').insert({
+          await datos.insertar('recetas', {
             ...base,
             'indicaciones': _indicaciones.text.trim(),
             'folio_minsal': _folio.text.trim().isEmpty
@@ -983,6 +969,7 @@ class _DocumentoState extends State<_Documento> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _profesional,
                 decoration: const InputDecoration(labelText: 'Profesional'),
                 items: [
@@ -1089,15 +1076,17 @@ class _PacientesState extends State<_Pacientes> {
   List<Map<String, dynamic>> _resultados = [];
   Map<String, dynamic>? _sel;
 
+  @override
+  void initState() {
+    super.initState();
+    // Muestra los primeros pacientes sin necesidad de buscar.
+    Future.microtask(_buscar);
+  }
+
   Future<void> _buscar() => _hacer(context, () async {
     final t = _busqueda.text.trim().replaceAll(RegExp(r'[,()]'), '');
-    if (t.length < 3) return;
-    final r = await _db
-        .from('pacientes')
-        .select()
-        .or('nombre.ilike.%$t%,rut.ilike.%${t.replaceAll('.', '')}%')
-        .order('nombre')
-        .limit(50);
+    if (t.isNotEmpty && t.length < 3) return;
+    final r = await datos.buscarPacientes(t);
     setState(() => _resultados = r);
   });
 
@@ -1179,25 +1168,16 @@ class _FichaPacienteState extends State<_FichaPaciente> {
     _cargar();
   }
 
-  void _cargar() => setState(
-    () => _datos = Future.wait([
-      _db
-          .from('citas')
-          .select('*, prestaciones(nombre), profesionales(nombre)')
-          .eq('paciente_id', _id)
-          .order('inicio', ascending: false),
-      _db
-          .from('informes')
-          .select('*, profesionales(nombre)')
-          .eq('paciente_id', _id)
-          .order('fecha', ascending: false),
-      _db
-          .from('recetas')
-          .select('*, profesionales(nombre)')
-          .eq('paciente_id', _id)
-          .order('fecha', ascending: false),
-    ]),
-  );
+  void _cargar() {
+    final f = Future.wait([
+      datos.citasPaciente(_id),
+      datos.informesPaciente(_id),
+      datos.recetasPaciente(_id),
+    ]);
+    setState(() {
+      _datos = f;
+    });
+  }
 
   Future<void> _subir(String tipo) async {
     final ok = await showDialog<bool>(
@@ -1209,7 +1189,7 @@ class _FichaPacienteState extends State<_FichaPaciente> {
 
   Future<void> _publicar(String tabla, Map<String, dynamic> d) => _hacer(
     context,
-    () => _db.from(tabla).update({'estado': 'disponible'}).eq('id', d['id']),
+    () => datos.actualizar(tabla, d['id'] as Object, {'estado': 'disponible'}),
     exito: 'Publicado. El paciente fue notificado.',
   ).then((_) => _cargar());
 
@@ -1360,14 +1340,11 @@ class _PendientesState extends State<_Pendientes> {
   }
 
   void _cargar() {
-    var q = _db
-        .from('informes')
-        .select('*, pacientes(nombre, rut), profesionales(nombre)')
-        .eq('estado', 'en_proceso');
-    if (!widget.usuario.gestiona && widget.usuario.profesionalId != null) {
-      q = q.eq('profesional_id', widget.usuario.profesionalId!);
-    }
-    setState(() => _lista = q.order('fecha'));
+    final u = widget.usuario;
+    final f = datos.informesPendientes(u.gestiona ? null : u.profesionalId);
+    setState(() {
+      _lista = f;
+    });
   }
 
   Future<void> _publicar(Map<String, dynamic> i) async {
@@ -1382,24 +1359,15 @@ class _PendientesState extends State<_Pendientes> {
       if (!mounted) return;
       ruta =
           '${i['paciente_id']}/informes/${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final ok = await _hacer(
-        context,
-        () => _db.storage
-            .from('documentos')
-            .uploadBinary(
-              ruta!,
-              bytes,
-              fileOptions: const FileOptions(contentType: 'application/pdf'),
-            ),
-      );
+      final ok = await _hacer(context, () => datos.subirPdf(ruta!, bytes));
       if (!ok || !mounted) return;
     }
     await _hacer(
       context,
-      () => _db
-          .from('informes')
-          .update({'estado': 'disponible', 'archivo_path': ruta})
-          .eq('id', i['id']),
+      () => datos.actualizar('informes', i['id'] as Object, {
+        'estado': 'disponible',
+        'archivo_path': ruta,
+      }),
       exito: 'Informe publicado. El paciente fue notificado.',
     );
     _cargar();
@@ -1475,7 +1443,7 @@ class _HorariosState extends State<_Horarios> {
   @override
   void initState() {
     super.initState();
-    _db.from('profesionales').select().order('nombre').then((v) {
+    datos.profesionales().then((v) {
       if (!mounted) return;
       setState(() => _profesionales = v);
       if (v.isNotEmpty) _elegir(v.first['id'] as String);
@@ -1484,20 +1452,7 @@ class _HorariosState extends State<_Horarios> {
 
   void _elegir(String id) => setState(() {
     _prof = id;
-    _datos = Future.wait([
-      _db
-          .from('horarios')
-          .select()
-          .eq('profesional_id', id)
-          .order('dia_semana')
-          .order('hora_inicio'),
-      _db
-          .from('bloqueos')
-          .select()
-          .eq('profesional_id', id)
-          .gte('hasta', DateTime.now().toUtc().toIso8601String())
-          .order('desde'),
-    ]);
+    _datos = Future.wait([datos.horarios(id), datos.bloqueos(id)]);
   });
 
   Future<void> _agregarHorario() async {
@@ -1514,6 +1469,7 @@ class _HorariosState extends State<_Horarios> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: dia,
                 decoration: const InputDecoration(labelText: 'Día'),
                 items: [
@@ -1554,7 +1510,7 @@ class _HorariosState extends State<_Horarios> {
     if (ok != true || !mounted) return;
     await _hacer(
       context,
-      () => _db.from('horarios').insert({
+      () => datos.insertar('horarios', {
         'profesional_id': _prof,
         'dia_semana': dia,
         'hora_inicio': ini.text.trim(),
@@ -1581,7 +1537,7 @@ class _HorariosState extends State<_Horarios> {
     if (motivo == null || !mounted) return;
     await _hacer(
       context,
-      () => _db.from('bloqueos').insert({
+      () => datos.insertar('bloqueos', {
         'profesional_id': _prof,
         'desde': rango.start.toUtc().toIso8601String(),
         'hasta': rango.end
@@ -1595,7 +1551,7 @@ class _HorariosState extends State<_Horarios> {
   }
 
   Future<void> _borrar(String tabla, Object id) async {
-    await _hacer(context, () => _db.from(tabla).delete().eq('id', id));
+    await _hacer(context, () => datos.borrar(tabla, id));
     _elegir(_prof!);
   }
 
@@ -1607,6 +1563,7 @@ class _HorariosState extends State<_Horarios> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: DropdownButtonFormField<String>(
+          isExpanded: true,
           key: ValueKey(_profesionales.length),
           initialValue: _prof,
           decoration: const InputDecoration(labelText: 'Profesional'),
