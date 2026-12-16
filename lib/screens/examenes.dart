@@ -7,6 +7,7 @@ import '../data/demo_data.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/comunes.dart';
+import '../widgets/documentos.dart';
 
 class ExamenesScreen extends ConsumerWidget {
   const ExamenesScreen({super.key});
@@ -24,10 +25,21 @@ class ExamenesScreen extends ConsumerWidget {
             subtitulo:
                 'Informes e imágenes de sus exámenes realizados en el centro.',
           ),
+          if (informes.isEmpty)
+            const EstadoVacio(
+              titulo: 'Sin exámenes',
+              mensaje: 'Aquí aparecerán los informes de sus exámenes.',
+              icono: Icons.description_outlined,
+            ),
           for (final i in informes)
             OpcionTarjeta(
               titulo: i.examen,
-              subtitulo: fechaLarga(i.fecha),
+              subtitulo: [
+                fechaLarga(i.fecha),
+                if (personaDe(ref, i.pacienteId)?.id !=
+                    ref.watch(sesionProvider)?.id)
+                  personaDe(ref, i.pacienteId)?.primerNombre ?? '',
+              ].join(' · '),
               icono: Icons.description_outlined,
               trailing: i.disponible
                   ? const Etiqueta('Disponible', color: AppColors.exito)
@@ -47,7 +59,8 @@ class InformeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final i = ref.watch(informesProvider).firstWhere((e) => e.id == id);
-    final paciente = ref.watch(sesionProvider)!;
+    final paciente = personaDe(ref, i.pacienteId)!;
+    final demo = ref.watch(backendProvider).esDemo;
 
     if (!i.disponible) {
       return Scaffold(
@@ -77,9 +90,11 @@ class InformeScreen extends ConsumerWidget {
               children: [
                 const LogoCentro(tamano: 18),
                 const SizedBox(height: 4),
-                const Text(
-                  'Informe ecográfico · Ejemplo de demostración',
-                  style: TextStyle(color: AppColors.textoSecundario),
+                Text(
+                  demo
+                      ? 'Informe ecográfico · Ejemplo de demostración'
+                      : 'Informe de examen',
+                  style: const TextStyle(color: AppColors.textoSecundario),
                 ),
                 const Divider(height: 28),
                 _Linea('Paciente', paciente.nombre),
@@ -115,6 +130,16 @@ class InformeScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: () {
+              if (!demo) {
+                abrirDocumento(
+                  context,
+                  ref,
+                  path: i.archivoPath,
+                  tabla: 'informes',
+                  id: i.id,
+                );
+                return;
+              }
               ref
                   .read(descargasProvider.notifier)
                   .agregar('Informe - ${i.examen}.pdf');
@@ -126,12 +151,14 @@ class InformeScreen extends ConsumerWidget {
             icon: const Icon(Icons.download),
             label: const Text('Descargar informe PDF'),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => _visor(context, i.numeroImagenes),
-            icon: const Icon(Icons.image_outlined),
-            label: Text('Ver imágenes (${i.numeroImagenes})'),
-          ),
+          if (i.numeroImagenes > 0) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _visor(context, i.numeroImagenes),
+              icon: const Icon(Icons.image_outlined),
+              label: Text('Ver imágenes (${i.numeroImagenes})'),
+            ),
+          ],
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => mostrarAviso(

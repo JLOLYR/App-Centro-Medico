@@ -406,8 +406,11 @@ class DetalleCitaScreen extends ConsumerWidget {
       ),
     );
     if (ok == true && context.mounted) {
-      ref.read(citasProvider.notifier).anular(cita.id);
-      mostrarAviso(context, 'La cita fue anulada.');
+      await ejecutar(
+        context,
+        () => ref.read(citasProvider.notifier).anular(cita.id),
+        exito: 'La cita fue anulada.',
+      );
     }
   }
 }

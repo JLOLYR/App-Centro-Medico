@@ -1,7 +1,8 @@
 // Genera supabase/seed.sql con el catálogo de Ekos (profesionales y
 // prestaciones) desde lib/data/demo_data.dart, para mantener una sola fuente.
 // Uso: dart run tool/generar_seed.dart > supabase/seed.sql
-import '../lib/data/demo_data.dart';
+// ignore_for_file: avoid_print
+import 'package:app_centro_medico/data/demo_data.dart';
 
 String q(String? s) => s == null ? 'null' : "'${s.replaceAll("'", "''")}'";
 

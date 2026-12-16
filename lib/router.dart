@@ -10,6 +10,7 @@ import 'screens/inicio.dart';
 import 'screens/login.dart';
 import 'screens/menu.dart';
 import 'screens/notificaciones.dart';
+import 'screens/recetas.dart';
 import 'screens/reservar.dart';
 import 'screens/shell.dart';
 
@@ -91,6 +92,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: ':id',
                         builder: (_, s) =>
                             InformeScreen(id: s.pathParameters['id']!),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'recetas',
+                    builder: (_, _) => const RecetasScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (_, s) =>
+                            RecetaScreen(id: s.pathParameters['id']!),
                       ),
                     ],
                   ),

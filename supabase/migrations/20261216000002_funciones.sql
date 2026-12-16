@@ -113,6 +113,14 @@ set search_path = public as $$
    order by s.inicio
 $$;
 
+-- Horas libres de los próximos días, en una sola consulta (para el calendario).
+create or replace function public.agenda_disponible(p_profesional text, p_desde date, p_dias integer default 21)
+returns setof timestamptz language sql stable security definer
+set search_path = public as $$
+  select h from generate_series(p_desde, p_desde + least(p_dias, 60) - 1, interval '1 day') d,
+       public.horas_disponibles(p_profesional, d::date) h
+$$;
+
 -- Reserva validada. La restricción de exclusión evita dobles reservas
 -- aunque dos personas confirmen la misma hora al mismo tiempo.
 create or replace function public.reservar_cita(
@@ -217,4 +225,4 @@ create trigger recetas_aviso before insert or update of estado on public.recetas
 -- Las funciones solo se exponen a usuarios autenticados.
 revoke execute on function public.vincular_cuenta, public.agregar_familiar,
   public.reservar_cita, public.anular_cita, public.registrar_acceso from public, anon;
-grant execute on function public.horas_disponibles to anon, authenticated;
+grant execute on function public.horas_disponibles, public.agenda_disponible to anon, authenticated;

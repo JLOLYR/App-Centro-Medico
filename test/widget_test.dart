@@ -78,4 +78,17 @@ void main() {
     await _tap(t, find.text('Descargar informe PDF'));
     expect(find.textContaining('Informe descargado'), findsOneWidget);
   });
+
+  testWidgets('Receta enviada por el médico se ve en «Mis recetas»', (t) async {
+    await _pump(t);
+    await _tap(t, find.text('Ingresar'));
+    await _tap(t, find.text('Mis recetas'));
+    expect(find.text('Vigente'), findsOneWidget);
+    expect(find.text('Vencida'), findsOneWidget);
+    await _tap(t, find.text('Vigente'));
+    expect(find.text('Folio receta electrónica'), findsOneWidget);
+    expect(find.textContaining('Paracetamol 500 mg'), findsOneWidget);
+    await _tap(t, find.text('Ver receta firmada (PDF)'));
+    expect(find.textContaining('Receta descargada'), findsOneWidget);
+  });
 }

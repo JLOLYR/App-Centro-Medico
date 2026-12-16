@@ -1,8 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import '../data/backend.dart';
 import '../data/demo_data.dart';
 import '../data/models.dart';
 import '../theme.dart';
@@ -20,6 +22,7 @@ class Reserva {
     this.fecha,
     this.modalidad = Modalidad.presencial,
     this.ordenAdjunta = false,
+    this.archivoOrden,
   });
 
   final String? pacienteId;
@@ -30,6 +33,9 @@ class Reserva {
   final DateTime? fecha;
   final Modalidad modalidad;
   final bool ordenAdjunta;
+
+  /// Archivo real de la orden (solo con servidor; en demo basta la marca).
+  final Adjunto? archivoOrden;
 
   Reserva copyWith({
     String? pacienteId,
@@ -42,6 +48,8 @@ class Reserva {
     bool limpiarFecha = false,
     Modalidad? modalidad,
     bool? ordenAdjunta,
+    Adjunto? archivoOrden,
+    bool limpiarOrden = false,
   }) => Reserva(
     pacienteId: pacienteId ?? this.pacienteId,
     area: area ?? this.area,
@@ -51,6 +59,7 @@ class Reserva {
     fecha: limpiarFecha ? null : (fecha ?? this.fecha),
     modalidad: modalidad ?? this.modalidad,
     ordenAdjunta: ordenAdjunta ?? this.ordenAdjunta,
+    archivoOrden: limpiarOrden ? null : (archivoOrden ?? this.archivoOrden),
   );
 }
 
@@ -72,13 +81,16 @@ class ReservaNotifier extends Notifier<Reserva> {
     limpiarFecha: true,
     modalidad: Modalidad.presencial,
     ordenAdjunta: false,
+    limpiarOrden: true,
     limpiarProfesional: !state.profesionalFijo,
   );
   void profesional(Profesional p) =>
       state = state.copyWith(profesional: p, limpiarFecha: true);
   void fecha(DateTime f) => state = state.copyWith(fecha: f);
   void modalidad(Modalidad m) => state = state.copyWith(modalidad: m);
-  void orden(bool v) => state = state.copyWith(ordenAdjunta: v);
+  void orden(bool v, [Adjunto? archivo]) => state = v
+      ? state.copyWith(ordenAdjunta: true, archivoOrden: archivo)
+      : state.copyWith(ordenAdjunta: false, limpiarOrden: true);
 
   void iniciarConPrestacion(Prestacion p, String pacienteId) =>
       state = Reserva(pacienteId: pacienteId, area: p.area, prestacion: p);
@@ -492,7 +504,11 @@ class _ReservarHoraScreenState extends ConsumerState<ReservarHoraScreen> {
     final dias = [
       for (var i = 1; i <= 21; i++) DateTime(hoy.year, hoy.month, hoy.day + i),
     ];
-    final horas = horasDisponibles(prof.id, _dia);
+    final agenda = ref.watch(agendaProvider(prof.id));
+    final todas = agenda.value ?? const <DateTime>[];
+    bool mismoDia(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+    final horas = todas.where((h) => mismoDia(h, _dia)).toList();
 
     return Scaffold(
       appBar: barraSuperior(context),
@@ -563,7 +579,7 @@ class _ReservarHoraScreenState extends ConsumerState<ReservarHoraScreen> {
               itemBuilder: (_, i) {
                 final d = dias[i];
                 final sel = d == _dia;
-                final libre = horasDisponibles(prof.id, d).isNotEmpty;
+                final libre = todas.any((h) => mismoDia(h, d));
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: InkWell(
@@ -618,7 +634,18 @@ class _ReservarHoraScreenState extends ConsumerState<ReservarHoraScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          if (horas.isEmpty)
+          if (agenda.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (agenda.hasError)
+            EstadoVacio(
+              titulo: 'No fue posible cargar la agenda',
+              mensaje: '${agenda.error}',
+              icono: Icons.cloud_off_outlined,
+            )
+          else if (horas.isEmpty)
             const EstadoVacio(
               titulo: 'Sin horas disponibles',
               mensaje: 'Elija otro día.',
@@ -669,6 +696,7 @@ class ReservarConfirmarScreen extends ConsumerStatefulWidget {
 class _ReservarConfirmarScreenState
     extends ConsumerState<ReservarConfirmarScreen> {
   bool _leido = false;
+  bool _enviando = false;
 
   @override
   Widget build(BuildContext context) {
@@ -796,12 +824,26 @@ class _ReservarConfirmarScreenState
       ),
       bottomNavigationBar: BotonInferior(
         texto: 'Confirmar cita',
-        onPressed: puedeConfirmar ? () => _confirmar(r) : null,
+        onPressed: puedeConfirmar && !_enviando ? () => _confirmar(r) : null,
       ),
     );
   }
 
   Future<void> _adjuntarOrden() async {
+    if (!ref.read(backendProvider).esDemo) {
+      final f = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      );
+      if (f == null) return;
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 10 * 1024 * 1024) {
+        if (mounted) mostrarAviso(context, 'El archivo supera los 10 MB.');
+        return;
+      }
+      ref.read(reservaProvider.notifier).orden(true, Adjunto(f.name, bytes));
+      return;
+    }
     final opcion = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -831,34 +873,44 @@ class _ReservarConfirmarScreenState
     if (opcion != null) ref.read(reservaProvider.notifier).orden(true);
   }
 
-  void _confirmar(Reserva r) {
-    final id = 'c${DateTime.now().millisecondsSinceEpoch}';
-    ref
-        .read(citasProvider.notifier)
-        .agendar(
-          Cita(
-            id: id,
+  Future<void> _confirmar(Reserva r) async {
+    if (_enviando) return;
+    setState(() => _enviando = true);
+    final demo = ref.read(backendProvider).esDemo;
+    final ok = await ejecutar(context, () async {
+      await ref
+          .read(citasProvider.notifier)
+          .agendar(
             pacienteId: r.pacienteId!,
             prestacion: r.prestacion!,
             profesional: r.profesional!,
-            fecha: r.fecha!,
+            inicio: r.fecha!,
             modalidad: r.modalidad,
-            estado: EstadoCita.programada,
-            ordenAdjunta: r.ordenAdjunta,
-          ),
-        );
-    ref
-        .read(notificacionesProvider.notifier)
-        .agregar(
-          Notificacion(
-            id: 'n$id',
-            titulo: 'Cita confirmada',
-            mensaje:
-                '${r.prestacion!.nombre} el ${fechaLarga(r.fecha!)} a las ${hora(r.fecha!)}.',
-            fecha: DateTime.now(),
-          ),
-        );
-    context.go('/reservar/exito');
+            orden: r.archivoOrden,
+          );
+      if (demo) {
+        ref
+            .read(notificacionesProvider.notifier)
+            .agregar(
+              Notificacion(
+                id: 'n${DateTime.now().microsecondsSinceEpoch}',
+                titulo: 'Cita confirmada',
+                mensaje:
+                    '${r.prestacion!.nombre} el ${fechaLarga(r.fecha!)} a las ${hora(r.fecha!)}.',
+                fecha: DateTime.now(),
+              ),
+            );
+      } else {
+        await ref.read(notificacionesProvider.notifier).cargar();
+      }
+    });
+    if (!mounted) return;
+    setState(() => _enviando = false);
+    if (ok) {
+      context.go('/reservar/exito');
+    } else {
+      ref.invalidate(agendaProvider(r.profesional!.id));
+    }
   }
 }
 

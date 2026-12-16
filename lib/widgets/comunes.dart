@@ -355,6 +355,23 @@ void mostrarAviso(BuildContext context, String texto) {
     );
 }
 
+/// Ejecuta una operación con el servidor y muestra el error, si lo hay.
+/// Devuelve `true` si terminó bien.
+Future<bool> ejecutar(
+  BuildContext context,
+  Future<void> Function() operacion, {
+  String? exito,
+}) async {
+  try {
+    await operacion();
+    if (exito != null && context.mounted) mostrarAviso(context, exito);
+    return true;
+  } catch (e) {
+    if (context.mounted) mostrarAviso(context, e.toString());
+    return false;
+  }
+}
+
 IconData iconoArea(Area area) => switch (area) {
   Area.ecografia => Icons.monitor_heart_outlined,
   Area.medicinaGeneral => Icons.medical_services_outlined,

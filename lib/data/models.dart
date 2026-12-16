@@ -183,6 +183,7 @@ class Informe {
     required this.impresion,
     this.disponible = true,
     this.numeroImagenes = 0,
+    this.archivoPath,
   });
 
   final String id;
@@ -196,6 +197,39 @@ class Informe {
   /// `false` mientras el informe está en proceso.
   final bool disponible;
   final int numeroImagenes;
+
+  /// Ruta del PDF en el almacenamiento privado (solo con backend real).
+  final String? archivoPath;
+}
+
+/// Receta enviada por un profesional del centro.
+class Receta {
+  const Receta({
+    required this.id,
+    required this.pacienteId,
+    required this.profesional,
+    required this.fecha,
+    required this.indicaciones,
+    this.folioMinsal,
+    this.archivoPath,
+    this.vigenteHasta,
+  });
+
+  final String id;
+  final String pacienteId;
+  final String profesional;
+  final DateTime fecha;
+  final String indicaciones;
+
+  /// Folio del Sistema Nacional de Receta Electrónica, si se emitió allí.
+  final String? folioMinsal;
+
+  /// Ruta del PDF firmado en el almacenamiento privado.
+  final String? archivoPath;
+  final DateTime? vigenteHasta;
+
+  bool get vigente =>
+      vigenteHasta == null || !vigenteHasta!.isBefore(DateTime.now());
 }
 
 class Notificacion {

@@ -1,21 +1,53 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'backend.dart';
 import 'demo_data.dart';
 import 'models.dart';
+
+/// Servidor activo: demostración local o Supabase (ver lib/config.dart).
+final backendProvider = Provider<Backend>((ref) => crearBackend());
+
+bool _demo(Ref ref) => ref.read(backendProvider).esDemo;
 
 /// Estado de sesión: `null` cuando no hay usuario autenticado.
 class SesionNotifier extends Notifier<Persona?> {
   @override
   Persona? build() => null;
 
+  /// Inicio de sesión de demostración (sin servidor).
   void iniciar() => state = titularDemo;
-  void cerrar() => state = null;
-  void actualizar(Persona p) => state = p;
+
+  /// Abre la sesión con la ficha obtenida del servidor y carga sus datos.
+  Future<void> abrir(Persona p) async {
+    state = p;
+    if (!_demo(ref)) await cargarDatosPaciente(ref);
+  }
+
+  Future<void> cerrar() async {
+    await ref.read(backendProvider).cerrarSesion();
+    state = null;
+  }
+
+  Future<void> actualizar(Persona p) async {
+    await ref.read(backendProvider).actualizarPerfil(p);
+    state = p;
+  }
 }
 
 final sesionProvider = NotifierProvider<SesionNotifier, Persona?>(
   SesionNotifier.new,
 );
+
+/// Carga (o recarga) todo lo del paciente desde el servidor.
+Future<void> cargarDatosPaciente(Ref ref) async {
+  await Future.wait([
+    ref.read(familiaProvider.notifier).cargar(),
+    ref.read(citasProvider.notifier).cargar(),
+    ref.read(informesProvider.notifier).cargar(),
+    ref.read(recetasProvider.notifier).cargar(),
+    ref.read(notificacionesProvider.notifier).cargar(),
+  ]);
+}
 
 class TelefonoVerificadoNotifier extends Notifier<bool> {
   @override
@@ -30,10 +62,23 @@ final telefonoVerificadoProvider =
 
 class FamiliaNotifier extends Notifier<List<Persona>> {
   @override
-  List<Persona> build() => List.of(familiaDemo);
+  List<Persona> build() => _demo(ref) ? List.of(familiaDemo) : [];
 
-  void agregar(Persona p) => state = [...state, p];
-  void eliminar(String id) => state = state.where((p) => p.id != id).toList();
+  Future<void> cargar() async =>
+      state = await ref.read(backendProvider).familia();
+
+  Future<Persona> agregar(String rut, String nombre, String parentesco) async {
+    final p = await ref
+        .read(backendProvider)
+        .agregarFamiliar(rut, nombre, parentesco);
+    state = [...state, p];
+    return p;
+  }
+
+  Future<void> eliminar(String id) async {
+    await ref.read(backendProvider).eliminarFamiliar(id);
+    state = state.where((p) => p.id != id).toList();
+  }
 }
 
 final familiaProvider = NotifierProvider<FamiliaNotifier, List<Persona>>(
@@ -42,148 +87,94 @@ final familiaProvider = NotifierProvider<FamiliaNotifier, List<Persona>>(
 
 class CitasNotifier extends Notifier<List<Cita>> {
   @override
-  List<Cita> build() {
-    final hoy = DateTime.now();
-    DateTime hace(int dias, int h, int m) =>
-        DateTime(hoy.year, hoy.month, hoy.day - dias, h, m);
-    return [
-      Cita(
-        id: 'c1',
-        pacienteId: 'u1',
-        prestacion: prestacionPorId('eco-me'),
-        profesional: profesionalPorId('p1'),
-        fecha: hace(7, 14, 30),
-        modalidad: Modalidad.presencial,
-        estado: EstadoCita.atendida,
-        sala: 'Box de ecografía',
-        ordenAdjunta: true,
-      ),
-      Cita(
-        id: 'c2',
-        pacienteId: 'u1',
-        prestacion: prestacionPorId('eco-abd'),
-        profesional: profesionalPorId('p1'),
-        fecha: hace(54, 10, 30),
-        modalidad: Modalidad.presencial,
-        estado: EstadoCita.atendida,
-        sala: 'Box de ecografía',
-        ordenAdjunta: true,
-      ),
-      Cita(
-        id: 'c3',
-        pacienteId: 'u1',
-        prestacion: prestacionPorId('mat-pap'),
-        profesional: profesionalPorId('p3'),
-        fecha: hace(110, 16, 0),
-        modalidad: Modalidad.presencial,
-        estado: EstadoCita.atendida,
-        sala: 'Box 2',
-      ),
-      Cita(
-        id: 'c4',
-        pacienteId: 'u1',
-        prestacion: prestacionPorId('mg-consulta'),
-        profesional: profesionalPorId('p2'),
-        fecha: hace(20, 12, 30),
-        modalidad: Modalidad.presencial,
-        estado: EstadoCita.anulada,
-      ),
-      Cita(
-        id: 'c5',
-        pacienteId: 'u2',
-        prestacion: prestacionPorId('fono-lenguaje'),
-        profesional: profesionalPorId('p5'),
-        fecha: hace(150, 15, 30),
-        modalidad: Modalidad.presencial,
-        estado: EstadoCita.atendida,
-        sala: 'Box 3',
-      ),
-    ];
+  List<Cita> build() => _demo(ref) ? citasDemo() : [];
+
+  Future<void> cargar() async =>
+      state = await ref.read(backendProvider).citas();
+
+  Future<Cita> agendar({
+    required String pacienteId,
+    required Prestacion prestacion,
+    required Profesional profesional,
+    required DateTime inicio,
+    required Modalidad modalidad,
+    Adjunto? orden,
+  }) async {
+    final c = await ref
+        .read(backendProvider)
+        .reservar(
+          pacienteId: pacienteId,
+          prestacion: prestacion,
+          profesional: profesional,
+          inicio: inicio,
+          modalidad: modalidad,
+          orden: orden,
+        );
+    state = [...state, c];
+    ref.invalidate(agendaProvider(profesional.id));
+    return c;
   }
 
-  void agendar(Cita c) => state = [...state, c];
-
-  void anular(String id) => state = [
-    for (final c in state)
-      if (c.id == id) c.copyWith(estado: EstadoCita.anulada) else c,
-  ];
+  Future<void> anular(String id) async {
+    await ref.read(backendProvider).anular(id);
+    state = [
+      for (final c in state)
+        if (c.id == id) c.copyWith(estado: EstadoCita.anulada) else c,
+    ];
+  }
 }
 
 final citasProvider = NotifierProvider<CitasNotifier, List<Cita>>(
   CitasNotifier.new,
 );
 
-final informesProvider = Provider<List<Informe>>((ref) {
+/// Horas libres de un profesional para los próximos 21 días.
+final agendaProvider = FutureProvider.family<List<DateTime>, String>((
+  ref,
+  profesionalId,
+) {
   final hoy = DateTime.now();
-  return [
-    Informe(
-      id: 'i1',
-      pacienteId: 'u1',
-      examen: 'Ecografía músculo esquelética de hombro derecho',
-      fecha: DateTime(hoy.year, hoy.month, hoy.day - 7),
-      medicoInformante: 'Helmuth Riedel Stolzenbach',
-      hallazgos:
-          'Tendones del manguito rotador de espesor y ecoestructura conservados. '
-          'No se observan roturas ni colecciones. Bursa subacromio-subdeltoidea sin distensión.',
-      impresion: 'Ecografía de hombro derecho sin alteraciones significativas.',
-      numeroImagenes: 8,
-    ),
-    Informe(
-      id: 'i2',
-      pacienteId: 'u1',
-      examen: 'Ecografía abdominal',
-      fecha: DateTime(hoy.year, hoy.month, hoy.day - 54),
-      medicoInformante: 'Helmuth Riedel Stolzenbach',
-      hallazgos:
-          'Hígado de tamaño normal y ecogenicidad conservada. Vesícula biliar de paredes finas, '
-          'sin cálculos. Páncreas, bazo y riñones sin alteraciones.',
-      impresion: 'Ecografía abdominal sin hallazgos patológicos.',
-      numeroImagenes: 12,
-    ),
-    Informe(
-      id: 'i3',
-      pacienteId: 'u1',
-      examen: 'Ecografía tiroidea',
-      fecha: DateTime(hoy.year, hoy.month, hoy.day - 1),
-      medicoInformante: 'Helmuth Riedel Stolzenbach',
-      hallazgos: '',
-      impresion: '',
-      disponible: false,
-      numeroImagenes: 1,
-    ),
-  ];
+  return ref
+      .read(backendProvider)
+      .agenda(profesionalId, DateTime(hoy.year, hoy.month, hoy.day + 1), 21);
 });
+
+class InformesNotifier extends Notifier<List<Informe>> {
+  @override
+  List<Informe> build() => _demo(ref) ? informesDemo() : [];
+
+  Future<void> cargar() async =>
+      state = await ref.read(backendProvider).informes();
+}
+
+final informesProvider = NotifierProvider<InformesNotifier, List<Informe>>(
+  InformesNotifier.new,
+);
+
+class RecetasNotifier extends Notifier<List<Receta>> {
+  @override
+  List<Receta> build() => _demo(ref) ? recetasDemo() : [];
+
+  Future<void> cargar() async =>
+      state = await ref.read(backendProvider).recetas();
+}
+
+final recetasProvider = NotifierProvider<RecetasNotifier, List<Receta>>(
+  RecetasNotifier.new,
+);
 
 class NotificacionesNotifier extends Notifier<List<Notificacion>> {
   @override
-  List<Notificacion> build() {
-    final hoy = DateTime.now();
-    return [
-      Notificacion(
-        id: 'n1',
-        titulo: 'Su informe está disponible',
-        mensaje: 'El informe de su ecografía de hombro ya puede descargarse en «Mis exámenes».',
-        fecha: DateTime(hoy.year, hoy.month, hoy.day - 6, 9, 10),
-      ),
-      Notificacion(
-        id: 'n2',
-        titulo: 'Diríjase al box de ecografía',
-        mensaje: '¡Ya puede ingresar a su examen! Diríjase al box de ecografía, piso 2.',
-        fecha: DateTime(hoy.year, hoy.month, hoy.day - 7, 14, 18),
-        leida: true,
-      ),
-      Notificacion(
-        id: 'n3',
-        titulo: 'Recordatorio de cita',
-        mensaje: 'Mañana tiene agendada una ecografía músculo esquelética a las 14:30 hrs.',
-        fecha: DateTime(hoy.year, hoy.month, hoy.day - 8, 10, 0),
-        leida: true,
-      ),
-    ];
-  }
+  List<Notificacion> build() => _demo(ref) ? notificacionesDemo() : [];
+
+  Future<void> cargar() async =>
+      state = await ref.read(backendProvider).notificaciones();
 
   void agregar(Notificacion n) => state = [n, ...state];
-  void marcarTodasLeidas() => state = [for (final n in state) n.marcarLeida()];
+  Future<void> marcarTodasLeidas() async {
+    state = [for (final n in state) n.marcarLeida()];
+    await ref.read(backendProvider).marcarLeidas();
+  }
 }
 
 final notificacionesProvider =

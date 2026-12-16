@@ -56,6 +56,7 @@ select prueba.falla($$select public.agregar_familiar('7654321-6', 'Otro', 'Padre
 
 -- 2. Reserva
 select prueba.igual((select count(*) from public.horas_disponibles('p1', (select v::date from t where k='lunes'))), 16, '16 horas libres el lunes');
+select prueba.igual((select count(*) from public.agenda_disponible('p1', (select v::date from t where k='lunes'), 7)), 80, '80 horas libres en la semana');
 insert into t select 'cita', (public.reservar_cita((select v::uuid from t where k='hijo'), 'p1', 'eco-abd',
   ((select v from t where k='lunes') || ' 10:00')::timestamp at time zone 'America/Santiago')).id;
 select prueba.igual((select count(*) from public.horas_disponibles('p1', (select v::date from t where k='lunes'))), 15, 'la hora reservada desaparece');

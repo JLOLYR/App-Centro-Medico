@@ -3,7 +3,10 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config.dart';
+import 'data/app_state.dart';
 import 'data/demo_data.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -12,7 +15,25 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es');
   await initializeDateFormatting('es_CL');
-  runApp(const ProviderScope(child: AppCentroMedico()));
+  final contenedor = ProviderContainer();
+  if (!modoDemo) {
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+    // Si ya había una sesión abierta en este dispositivo, se recupera.
+    try {
+      final ficha = await contenedor.read(backendProvider).sesionActual();
+      if (ficha != null) {
+        await contenedor.read(sesionProvider.notifier).abrir(ficha);
+      }
+    } catch (_) {
+      // Sin conexión: se pedirá ingresar nuevamente.
+    }
+  }
+  runApp(
+    UncontrolledProviderScope(
+      container: contenedor,
+      child: const AppCentroMedico(),
+    ),
+  );
 }
 
 class AppCentroMedico extends ConsumerWidget {

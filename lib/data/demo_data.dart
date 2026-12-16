@@ -494,3 +494,158 @@ List<DateTime> horasDisponibles(String profesionalId, DateTime dia) {
   }
   return horas;
 }
+
+// ---------------------------------------------------------------------------
+// Historial ficticio del paciente de demostración.
+// ---------------------------------------------------------------------------
+
+List<Cita> citasDemo() {
+  final hoy = DateTime.now();
+  DateTime hace(int dias, int h, int m) =>
+      DateTime(hoy.year, hoy.month, hoy.day - dias, h, m);
+  return [
+    Cita(
+      id: 'c1',
+      pacienteId: 'u1',
+      prestacion: prestacionPorId('eco-me'),
+      profesional: profesionalPorId('p1'),
+      fecha: hace(7, 14, 30),
+      modalidad: Modalidad.presencial,
+      estado: EstadoCita.atendida,
+      sala: 'Box de ecografía',
+      ordenAdjunta: true,
+    ),
+    Cita(
+      id: 'c2',
+      pacienteId: 'u1',
+      prestacion: prestacionPorId('eco-abd'),
+      profesional: profesionalPorId('p1'),
+      fecha: hace(54, 10, 30),
+      modalidad: Modalidad.presencial,
+      estado: EstadoCita.atendida,
+      sala: 'Box de ecografía',
+      ordenAdjunta: true,
+    ),
+    Cita(
+      id: 'c3',
+      pacienteId: 'u1',
+      prestacion: prestacionPorId('mat-pap'),
+      profesional: profesionalPorId('p3'),
+      fecha: hace(110, 16, 0),
+      modalidad: Modalidad.presencial,
+      estado: EstadoCita.atendida,
+      sala: 'Box 2',
+    ),
+    Cita(
+      id: 'c4',
+      pacienteId: 'u1',
+      prestacion: prestacionPorId('mg-consulta'),
+      profesional: profesionalPorId('p2'),
+      fecha: hace(20, 12, 30),
+      modalidad: Modalidad.presencial,
+      estado: EstadoCita.anulada,
+    ),
+    Cita(
+      id: 'c5',
+      pacienteId: 'u2',
+      prestacion: prestacionPorId('fono-lenguaje'),
+      profesional: profesionalPorId('p5'),
+      fecha: hace(150, 15, 30),
+      modalidad: Modalidad.presencial,
+      estado: EstadoCita.atendida,
+      sala: 'Box 3',
+    ),
+  ];
+}
+
+List<Informe> informesDemo() {
+  final hoy = DateTime.now();
+  return [
+    Informe(
+      id: 'i1',
+      pacienteId: 'u1',
+      examen: 'Ecografía músculo esquelética de hombro derecho',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 7),
+      medicoInformante: 'Helmuth Riedel Stolzenbach',
+      hallazgos:
+          'Tendones del manguito rotador de espesor y ecoestructura conservados. '
+          'No se observan roturas ni colecciones. Bursa subacromio-subdeltoidea sin distensión.',
+      impresion: 'Ecografía de hombro derecho sin alteraciones significativas.',
+      numeroImagenes: 8,
+    ),
+    Informe(
+      id: 'i2',
+      pacienteId: 'u1',
+      examen: 'Ecografía abdominal',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 54),
+      medicoInformante: 'Helmuth Riedel Stolzenbach',
+      hallazgos:
+          'Hígado de tamaño normal y ecogenicidad conservada. Vesícula biliar de paredes finas, '
+          'sin cálculos. Páncreas, bazo y riñones sin alteraciones.',
+      impresion: 'Ecografía abdominal sin hallazgos patológicos.',
+      numeroImagenes: 12,
+    ),
+    Informe(
+      id: 'i3',
+      pacienteId: 'u1',
+      examen: 'Ecografía tiroidea',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 1),
+      medicoInformante: 'Helmuth Riedel Stolzenbach',
+      hallazgos: '',
+      impresion: '',
+      disponible: false,
+      numeroImagenes: 1,
+    ),
+  ];
+}
+
+List<Notificacion> notificacionesDemo() {
+  final hoy = DateTime.now();
+  return [
+    Notificacion(
+      id: 'n1',
+      titulo: 'Su informe está disponible',
+      mensaje: 'El informe de su ecografía de hombro ya puede descargarse en «Mis exámenes».',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 6, 9, 10),
+    ),
+    Notificacion(
+      id: 'n2',
+      titulo: 'Diríjase al box de ecografía',
+      mensaje: '¡Ya puede ingresar a su examen! Diríjase al box de ecografía, piso 2.',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 7, 14, 18),
+      leida: true,
+    ),
+    Notificacion(
+      id: 'n3',
+      titulo: 'Recordatorio de cita',
+      mensaje: 'Mañana tiene agendada una ecografía músculo esquelética a las 14:30 hrs.',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 8, 10, 0),
+      leida: true,
+    ),
+  ];
+}
+
+List<Receta> recetasDemo() {
+  final hoy = DateTime.now();
+  return [
+    Receta(
+      id: 'r1',
+      pacienteId: 'u1',
+      profesional: 'José Luis Consuegra',
+      fecha: DateTime(hoy.year, hoy.month, hoy.day - 3),
+      indicaciones:
+          'Paracetamol 500 mg: 1 comprimido cada 8 horas por 5 días si presenta dolor.\n'
+          'Reposo relativo y abundante hidratación.',
+      folioMinsal: 'DEMO-0000123',
+      vigenteHasta: DateTime(hoy.year, hoy.month, hoy.day + 27),
+    ),
+    Receta(
+      id: 'r2',
+      pacienteId: 'u2',
+      profesional: 'José Luis Consuegra',
+      fecha: DateTime(hoy.year, hoy.month - 2, hoy.day),
+      indicaciones: 'Loratadina 10 mg: 1 comprimido al día por 10 días.',
+      vigenteHasta: DateTime(hoy.year, hoy.month - 1, hoy.day),
+    ),
+  ];
+}

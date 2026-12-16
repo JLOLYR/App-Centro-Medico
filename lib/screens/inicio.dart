@@ -79,6 +79,11 @@ class InicioScreen extends ConsumerWidget {
                 onTap: () => context.go('/inicio/examenes'),
               ),
               _Acceso(
+                icono: Icons.medication_outlined,
+                texto: 'Mis recetas',
+                onTap: () => context.go('/inicio/recetas'),
+              ),
+              _Acceso(
                 icono: Icons.family_restroom_outlined,
                 texto: 'Mi familia',
                 onTap: () => context.go('/menu/familia'),

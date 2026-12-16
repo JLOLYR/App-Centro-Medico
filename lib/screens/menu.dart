@@ -81,6 +81,7 @@ class MenuScreen extends ConsumerWidget {
             'Mis exámenes e informes',
             '/inicio/examenes',
           ),
+          item(Icons.medication_outlined, 'Mis recetas', '/inicio/recetas'),
           item(
             Icons.notifications_none,
             'Notificaciones',
@@ -95,7 +96,10 @@ class MenuScreen extends ConsumerWidget {
             child: SizedBox(
               width: 260,
               child: FilledButton.icon(
-                onPressed: () => ref.read(sesionProvider.notifier).cerrar(),
+                onPressed: () => ejecutar(
+                  context,
+                  () => ref.read(sesionProvider.notifier).cerrar(),
+                ),
                 icon: const Icon(Icons.logout),
                 label: const Text('Cerrar sesión'),
               ),
@@ -201,8 +205,9 @@ class _MisDatosScreenState extends ConsumerState<MisDatosScreen> {
           ),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () {
-              ref
+            onPressed: () => ejecutar(
+              context,
+              () => ref
                   .read(sesionProvider.notifier)
                   .actualizar(
                     u.copyWith(
@@ -210,9 +215,9 @@ class _MisDatosScreenState extends ConsumerState<MisDatosScreen> {
                       telefono: _telefono.text,
                       prevision: _prevision,
                     ),
-                  );
-              mostrarAviso(context, 'Sus datos fueron actualizados.');
-            },
+                  ),
+              exito: 'Sus datos fueron actualizados.',
+            ),
             child: const Text('Guardar cambios'),
           ),
         ],
@@ -246,10 +251,11 @@ class MiFamiliaScreen extends ConsumerWidget {
                     ref.read(reservaProvider.notifier).reiniciar(p.id);
                     context.push('/reservar/area');
                   } else {
-                    ref.read(familiaProvider.notifier).eliminar(p.id);
-                    mostrarAviso(
+                    ejecutar(
                       context,
-                      '${p.primerNombre} fue eliminado(a) de su grupo familiar.',
+                      () => ref.read(familiaProvider.notifier).eliminar(p.id),
+                      exito:
+                          '${p.primerNombre} fue eliminado(a) de su grupo familiar.',
                     );
                   }
                 },
@@ -335,17 +341,13 @@ class MiFamiliaScreen extends ConsumerWidget {
       ),
     );
     if (ok == true && nombre.text.trim().isNotEmpty && context.mounted) {
-      ref
-          .read(familiaProvider.notifier)
-          .agregar(
-            Persona(
-              id: 'f${DateTime.now().millisecondsSinceEpoch}',
-              nombre: nombre.text.trim(),
-              rut: rut.text.trim(),
-              parentesco: parentesco,
-            ),
-          );
-      mostrarAviso(context, 'Familiar agregado.');
+      await ejecutar(
+        context,
+        () => ref
+            .read(familiaProvider.notifier)
+            .agregar(rut.text.trim(), nombre.text.trim(), parentesco),
+        exito: 'Familiar agregado.',
+      );
     }
   }
 }
