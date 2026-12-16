@@ -28,8 +28,11 @@ class BackendSupabase implements Backend {
 
   String _mensajeAuth(String m) {
     final t = m.toLowerCase();
-    if (t.contains('expired') || t.contains('invalid')) {
-      return 'El código no es válido o expiró. Solicite uno nuevo.';
+    if (t.contains('invalid login') || t.contains('invalid credentials')) {
+      return 'RUT o clave incorrectos.';
+    }
+    if (t.contains('weak') || t.contains('password should')) {
+      return 'La clave es muy débil. Use al menos 6 caracteres.';
     }
     if (t.contains('rate')) {
       return 'Demasiados intentos. Espere unos minutos.';
@@ -59,31 +62,63 @@ class BackendSupabase implements Backend {
   @override
   Future<Persona?> sesionActual() => _seguro(_miFicha);
 
-  @override
-  Future<void> enviarCodigo(String telefono) => _seguro(
-    () => _db.auth.signInWithOtp(phone: normalizarTelefono(telefono)),
-  );
+  /// Correo interno de la cuenta (no recibe mensajes; la confirmación por
+  /// correo debe estar desactivada en Supabase).
+  static String correoInterno(String rutNormalizado) =>
+      'p${rutNormalizado.replaceAll('-', '').toLowerCase()}@pacientes.centromedicoekos.cl';
+
+  static String _rut(String rut) {
+    final n = normalizarRut(rut);
+    if (n == null) throw const ErrorBackend('El RUT no es válido.');
+    return n;
+  }
 
   @override
-  Future<Persona?> verificarCodigo(String telefono, String codigo) =>
-      _seguro(() async {
-        await _db.auth.verifyOTP(
-          type: OtpType.sms,
-          phone: normalizarTelefono(telefono),
-          token: codigo.trim(),
-        );
-        return _miFicha();
-      });
+  Future<Persona?> ingresar(String rut, String clave) => _seguro(() async {
+    await _db.auth.signInWithPassword(
+      email: correoInterno(_rut(rut)),
+      password: clave,
+    );
+    return _miFicha();
+  });
 
   @override
-  Future<Persona> registrar({
+  Future<Persona> crearCuenta({
     required String rut,
     required String nombre,
+    required String telefono,
+    required String clave,
     required bool consiento,
   }) => _seguro(() async {
+    final n = _rut(rut);
+    if (clave.length < 6) {
+      throw const ErrorBackend('La clave debe tener al menos 6 caracteres.');
+    }
+    if (_db.auth.currentUser == null) {
+      try {
+        await _db.auth.signUp(email: correoInterno(n), password: clave);
+      } on AuthException catch (e) {
+        // Cuenta ya creada (por ejemplo, un registro anterior incompleto).
+        if (!e.message.toLowerCase().contains('already')) rethrow;
+        await _db.auth.signInWithPassword(
+          email: correoInterno(n),
+          password: clave,
+        );
+      }
+    }
+    if (_db.auth.currentSession == null) {
+      throw const ErrorBackend(
+        'La cuenta quedó pendiente de confirmación. El centro debe desactivar «Confirm email» en Supabase.',
+      );
+    }
     final fila = await _db.rpc(
       'vincular_cuenta',
-      params: {'p_rut': rut, 'p_nombre': nombre, 'p_consiento': consiento},
+      params: {
+        'p_rut': n,
+        'p_nombre': nombre,
+        'p_consiento': consiento,
+        'p_telefono': normalizarTelefono(telefono),
+      },
     );
     return _persona(Map<String, dynamic>.from(fila as Map), 'Titular');
   });

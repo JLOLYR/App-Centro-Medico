@@ -18,27 +18,19 @@
 - Si un RUT ya existe en el centro, la cuenta solo se vincula si el celular verificado coincide con el registrado. Si no coincide, se valida en recepción.
 - El personal (admin, secretaría, profesionales) gestiona todo desde el panel web. Cada descarga queda registrada.
 
-## Puesta en marcha
+## Puesta en marcha (todo gratuito)
 
-1. Cree el proyecto en supabase.com, en la región São Paulo.
-2. En **SQL Editor**, ejecute en orden los tres archivos de `migrations/` y luego `seed.sql`.
-3. Configure el ingreso de los pacientes en **Authentication › Sign In / Providers › Phone**:
-   - Active el proveedor y elija Twilio, Vonage o MessageBird para el envío de SMS.
-   - Para probar sin costo, agregue números de prueba con un código fijo en «Test phone numbers».
-4. Configure el ingreso del personal:
-   1. En **Authentication › Users › Add user**, cree cada usuario con correo y clave.
-   2. Registre su rol en **SQL Editor**:
-      ```sql
-      insert into personal (user_id, nombre, rol, profesional_id)
-      values ('<uuid del usuario>', 'Nombre', 'secretaria', null);   -- o 'admin'
-      -- profesional: rol 'profesional' y profesional_id 'p1'…'p8'
-      ```
-5. Compile la app y el panel con la URL y la clave publicable (**Project Settings › API Keys**):
+1. **Base de datos:** en Supabase › **SQL Editor** › «New query», pegue completo `instalar_todo.sql` y presione **Run** (una sola vez).
+2. **Ingreso de pacientes (RUT y clave):** en **Authentication › Sign In / Providers › Email**, deje «Enable Email provider» activado y **desactive «Confirm email»**. La app crea cuentas con un correo interno `p<RUT>@pacientes.centromedicoekos.cl`, que no recibe mensajes; así no hay costo de SMS ni de correo.
+3. **Personal del panel:** en **Authentication › Users › Add user › Create new user**, cree cada usuario con correo, clave y «Auto Confirm User». Luego registre su rol en SQL Editor:
+   ```sql
+   insert into personal (user_id, nombre, rol, profesional_id)
+   select id, 'Secretaría', 'admin', null from auth.users where email = 'correo@ejemplo.cl';
+   -- profesional: rol 'profesional' y profesional_id 'p1'…'p8' (p1 = radiólogo)
    ```
-   flutter build web --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_KEY=sb_publishable_xxx
-   flutter build web -t lib/main_panel.dart --dart-define=...   # panel del personal
-   ```
-   Sin estas variables, la app funciona en modo demostración.
+4. **Publicación:** `SUPABASE_URL=… SUPABASE_KEY=sb_publishable_… publicar_pages.sh` compila la app (raíz), el panel (`/panel`) y la demostración (`/demo`, `/demo/panel`).
+
+Recuperación de clave: por ahora la hace un administrador desde Supabase (Authentication › Users). Más adelante puede agregarse por correo con un servicio gratuito de envío.
 
 ## Recetas
 

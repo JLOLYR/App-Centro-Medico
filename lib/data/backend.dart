@@ -27,14 +27,18 @@ abstract class Backend {
 
   // Sesión
   Future<Persona?> sesionActual();
-  Future<void> enviarCodigo(String telefono);
 
-  /// Verifica el código SMS. Devuelve la ficha del paciente, o `null` si
-  /// la cuenta es nueva y debe completar su registro con [registrar].
-  Future<Persona?> verificarCodigo(String telefono, String codigo);
-  Future<Persona> registrar({
+  /// Ingresa con RUT y clave. Devuelve la ficha, o `null` si la cuenta
+  /// existe pero aún no está vinculada a una ficha (completar registro).
+  Future<Persona?> ingresar(String rut, String clave);
+
+  /// Crea la cuenta (o reutiliza una ya creada con la misma clave) y la
+  /// vincula con la ficha del centro.
+  Future<Persona> crearCuenta({
     required String rut,
     required String nombre,
+    required String telefono,
+    required String clave,
     required bool consiento,
   });
   Future<void> cerrarSesion();
@@ -78,14 +82,13 @@ class BackendDemo implements Backend {
   @override
   Future<Persona?> sesionActual() async => null;
   @override
-  Future<void> enviarCodigo(String telefono) async {}
+  Future<Persona?> ingresar(String rut, String clave) async => titularDemo;
   @override
-  Future<Persona?> verificarCodigo(String telefono, String codigo) async =>
-      titularDemo;
-  @override
-  Future<Persona> registrar({
+  Future<Persona> crearCuenta({
     required String rut,
     required String nombre,
+    required String telefono,
+    required String clave,
     required bool consiento,
   }) async => titularDemo;
   @override
@@ -158,4 +161,22 @@ class BackendDemo implements Backend {
     String tabla = '',
     String id = '',
   }) async => null;
+}
+
+/// Valida y normaliza un RUT chileno a «12345678-5». Devuelve `null` si
+/// el formato o el dígito verificador no son válidos.
+String? normalizarRut(String entrada) {
+  final l = entrada.toUpperCase().replaceAll(RegExp(r'[^0-9K]'), '');
+  if (l.length < 2) return null;
+  final cuerpo = l.substring(0, l.length - 1).replaceFirst(RegExp(r'^0+'), '');
+  final dv = l[l.length - 1];
+  if (cuerpo.isEmpty || !RegExp(r'^\d+$').hasMatch(cuerpo)) return null;
+  var suma = 0, factor = 2;
+  for (var i = cuerpo.length - 1; i >= 0; i--) {
+    suma += int.parse(cuerpo[i]) * factor;
+    factor = factor == 7 ? 2 : factor + 1;
+  }
+  final r = 11 - suma % 11;
+  final esperado = r == 11 ? '0' : (r == 10 ? 'K' : '$r');
+  return dv == esperado ? '$cuerpo-$dv' : null;
 }

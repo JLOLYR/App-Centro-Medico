@@ -6,7 +6,7 @@ do $$ begin
     create role service_role nologin bypassrls;
   end if;
 end $$;
-create schema auth; create schema storage;
+create schema auth; create schema storage; create schema if not exists extensions;
 grant usage on schema public, auth, storage to anon, authenticated, service_role;
 create table auth.users (id uuid primary key, phone text);
 create function auth.jwt() returns jsonb language sql stable as

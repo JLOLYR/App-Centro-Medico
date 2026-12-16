@@ -3,9 +3,9 @@
 \set ON_ERROR_STOP 1
 begin;
 create schema prueba;
-create function prueba.como(p_uid uuid, p_tel text default null) returns void language sql as $$
+create function prueba.como(p_uid uuid, p_tel text default null, p_correo text default null) returns void language sql as $$
   select set_config('request.jwt.claims',
-           json_build_object('sub', p_uid, 'phone', p_tel, 'role', 'authenticated')::text, true),
+           json_build_object('sub', p_uid, 'phone', p_tel, 'email', p_correo, 'role', 'authenticated')::text, true),
          set_config('role', 'authenticated', true);
 $$;
 create function prueba.admin() returns void language sql as $$
@@ -108,6 +108,14 @@ select prueba.igual((select count(*) from public.informes) + (select count(*) fr
 select prueba.igual((select count(*) from storage.objects), 0, 'Beto no descarga PDF ajenos');
 select prueba.falla($$insert into storage.objects (bucket_id, name) select 'documentos', v || '/ordenes/x.pdf' from t where k='ana'$$, 'Beto sube a carpeta ajena');
 insert into storage.objects (bucket_id, name) select 'documentos', v || '/ordenes/orden.pdf' from t where k='beto';
+
+-- 4b. Cuenta con RUT y clave (correo interno)
+select prueba.admin();
+insert into auth.users values ('c0000000-0000-0000-0000-000000000005', null);
+select prueba.como('c0000000-0000-0000-0000-000000000005', null, 'p76543216@pacientes.centromedicoekos.cl');
+select prueba.falla($$select public.vincular_cuenta('11.111.111-1', 'Otro', true)$$, 'cuenta de un RUT reclama otro RUT');
+select prueba.falla($$select public.vincular_cuenta('7.654.321-6', 'Antiguo', true, '+56 9 1111 1111')$$, 'RUT existente con celular distinto');
+select prueba.igual((select count(*) from public.vincular_cuenta('7.654.321-6', 'Antiguo', true, '9 5555 5555')), 1, 'RUT existente con su celular registrado se vincula');
 
 -- 5. Anulación y visitante sin sesión
 select prueba.como('a0000000-0000-0000-0000-000000000001', '56911111111');

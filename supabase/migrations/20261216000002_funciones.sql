@@ -21,20 +21,29 @@ begin
   return ltrim(cuerpo, '0') || '-' || dv;
 end $$;
 
--- Primer ingreso: vincula la cuenta (teléfono verificado por SMS) con su ficha.
--- Si el RUT ya existe, solo se vincula cuando el teléfono coincide con el
--- registrado en el centro; si no, la persona debe acudir a recepción.
-create or replace function public.vincular_cuenta(p_rut text, p_nombre text, p_consiento boolean)
+-- Primer ingreso: vincula la cuenta con su ficha de paciente.
+-- La cuenta se crea con RUT y clave; internamente su correo es
+-- p<RUT sin guion>@pacientes.centromedicoekos.cl (no se envían correos).
+-- Si el RUT ya existe en el centro, solo se vincula cuando el celular
+-- informado coincide con el registrado; si no, se valida en recepción.
+create or replace function public.vincular_cuenta(
+  p_rut text, p_nombre text, p_consiento boolean, p_telefono text default null)
 returns public.pacientes language plpgsql security definer
 set search_path = public as $$
 declare
   v_rut text := public.normalizar_rut(p_rut);
-  v_tel text := nullif(auth.jwt() ->> 'phone', '');
+  v_correo text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_tel text := coalesce(nullif(auth.jwt() ->> 'phone', ''), nullif(trim(p_telefono), ''));
   v_pac public.pacientes;
 begin
   if auth.uid() is null then raise exception 'Debe iniciar sesión'; end if;
   if not coalesce(p_consiento, false) then
     raise exception 'Debe aceptar el tratamiento de sus datos de salud';
+  end if;
+  -- Una cuenta creada con un RUT no puede reclamar otro RUT.
+  if v_correo like '%@pacientes.centromedicoekos.cl'
+     and split_part(v_correo, '@', 1) <> 'p' || lower(replace(v_rut, '-', '')) then
+    raise exception 'El RUT no corresponde a esta cuenta';
   end if;
 
   select * into v_pac from public.pacientes where user_id = auth.uid();
@@ -44,9 +53,9 @@ begin
   if found then
     if v_pac.user_id is not null
        or v_tel is null
-       or regexp_replace(coalesce(v_pac.telefono, ''), '\D', '', 'g')
-          <> regexp_replace(v_tel, '\D', '', 'g') then
-      raise exception 'Este RUT ya está registrado. Acérquese a recepción para validar su identidad.';
+       or right(regexp_replace(coalesce(v_pac.telefono, ''), '\D', '', 'g'), 8)
+          <> right(regexp_replace(v_tel, '\D', '', 'g'), 8) then
+      raise exception 'Este RUT ya está registrado en el centro y el celular no coincide. Acérquese a recepción para validar su identidad.';
     end if;
     update public.pacientes
        set user_id = auth.uid(), consentimiento_en = now()

@@ -3,7 +3,7 @@
 -- Supabase / PostgreSQL 15+. Todas las tablas con seguridad por fila (RLS).
 -- =====================================================================
 
-create extension if not exists btree_gist;
+create extension if not exists btree_gist with schema extensions;
 
 -- ---------------------------------------------------------------------
 -- Tipos
@@ -312,3 +312,5 @@ create policy accesos_admin on public.registro_accesos for select
 -- y sus datos de contacto.
 revoke update on public.notificaciones from authenticated;
 grant update (leida) on public.notificaciones to authenticated;
+revoke update on public.pacientes from authenticated;
+grant update (correo, telefono, prevision, fecha_nacimiento) on public.pacientes to authenticated;
